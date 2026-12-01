@@ -1,0 +1,762 @@
+{
+ "admcoral": {
+  "w": 256,
+  "h": 256,
+  "tile": [
+   0.16,
+   0.16
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#a23d33",
+  "roughMean": 0.618
+ },
+ "admfacing": {
+  "w": 512,
+  "h": 512,
+  "tile": [
+   0.6,
+   0.6
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#461819",
+  "roughMean": 0.857
+ },
+ "admplate": {
+  "w": 512,
+  "h": 512,
+  "tile": [
+   0.5,
+   0.5
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#594f4e",
+  "roughMean": 0.567
+ },
+ "admwool": {
+  "w": 512,
+  "h": 512,
+  "tile": [
+   0.6,
+   0.6
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#1d2432",
+  "roughMean": 0.856
+ },
+ "ashlar": {
+  "w": 2048,
+  "h": 2048,
+  "tile": [
+   4,
+   4
+  ],
+  "heightRange": [
+   -0.01683,
+   0.00491
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm",
+   "h"
+  ],
+  "mean": "#cabea7",
+  "roughMean": 0.853
+ },
+ "bark": {
+  "w": 512,
+  "h": 1024,
+  "tile": [
+   1,
+   2
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#594f43",
+  "roughMean": 0.869
+ },
+ "bladesteel": {
+  "w": 256,
+  "h": 1024,
+  "tile": [
+   0.07,
+   0.28
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#cdcfd2",
+  "roughMean": 0.245
+ },
+ "bronze": {
+  "w": 1024,
+  "h": 1024,
+  "tile": [
+   1,
+   1
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#896532",
+  "roughMean": 0.4
+ },
+ "carpet": {
+  "w": 1024,
+  "h": 1024,
+  "tile": [
+   2,
+   2
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#6d3d2a",
+  "roughMean": 0.887
+ },
+ "cloak": {
+  "w": 1024,
+  "h": 1024,
+  "tile": [
+   1,
+   1
+  ],
+  "alpha": true,
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#501d1c",
+  "roughMean": 0.896
+ },
+ "cloth_blue": {
+  "w": 512,
+  "h": 1536,
+  "tile": [
+   1,
+   3
+  ],
+  "alpha": true,
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#666b74",
+  "roughMean": 0.8
+ },
+ "cloth_red": {
+  "w": 512,
+  "h": 1536,
+  "tile": [
+   1,
+   3
+  ],
+  "alpha": true,
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#915a3b",
+  "roughMean": 0.797
+ },
+ "cobble": {
+  "w": 2048,
+  "h": 2048,
+  "tile": [
+   3,
+   3
+  ],
+  "heightRange": [
+   -0.00356,
+   0.02271
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm",
+   "h"
+  ],
+  "mean": "#7f796f",
+  "roughMean": 0.777
+ },
+ "dirt": {
+  "w": 1024,
+  "h": 1024,
+  "tile": [
+   3,
+   3
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#6d5c46",
+  "roughMean": 0.902
+ },
+ "ember": {
+  "w": 512,
+  "h": 512,
+  "tile": [
+   0.5,
+   0.5
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm",
+   "e"
+  ],
+  "mean": "#262321",
+  "roughMean": 0.916
+ },
+ "flag": {
+  "w": 2048,
+  "h": 2048,
+  "tile": [
+   4,
+   4
+  ],
+  "heightRange": [
+   -0.01595,
+   0.00457
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm",
+   "h"
+  ],
+  "mean": "#a39b8a",
+  "roughMean": 0.647
+ },
+ "gearbrass": {
+  "w": 512,
+  "h": 512,
+  "tile": [
+   0.12,
+   0.12
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#dabd83",
+  "roughMean": 0.34
+ },
+ "gearleather": {
+  "w": 512,
+  "h": 512,
+  "tile": [
+   0.09,
+   0.09
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#a7a5a3",
+  "roughMean": 0.743
+ },
+ "gearpaint": {
+  "w": 512,
+  "h": 512,
+  "tile": [
+   0.4,
+   0.4
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#c9c8c6",
+  "roughMean": 0.673
+ },
+ "gearsteel": {
+  "w": 512,
+  "h": 512,
+  "tile": [
+   0.14,
+   0.14
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#c2c3c6",
+  "roughMean": 0.341
+ },
+ "glass": {
+  "w": 512,
+  "h": 512,
+  "tile": [
+   1,
+   1
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#b7c1bd",
+  "roughMean": 0.204
+ },
+ "gold": {
+  "w": 1024,
+  "h": 1024,
+  "tile": [
+   1,
+   1
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#ecca7e",
+  "roughMean": 0.322
+ },
+ "grass": {
+  "w": 1024,
+  "h": 1024,
+  "tile": [
+   4,
+   4
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#545a2d",
+  "roughMean": 0.821
+ },
+ "hay": {
+  "w": 512,
+  "h": 512,
+  "tile": [
+   1,
+   1
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#b89e5c",
+  "roughMean": 0.8
+ },
+ "helpers": {
+  "w": 512,
+  "h": 512,
+  "tile": [
+   0.5,
+   0.5
+  ],
+  "maps": [
+   "detail_n",
+   "noise_rgba"
+  ],
+  "mean": "-",
+  "roughMean": 0,
+  "helper": true
+ },
+ "iron": {
+  "w": 1024,
+  "h": 1024,
+  "tile": [
+   1,
+   1
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#3b3a3f",
+  "roughMean": 0.595
+ },
+ "kingenamel": {
+  "w": 512,
+  "h": 512,
+  "tile": [
+   0.5,
+   0.5
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#dbe2ed",
+  "roughMean": 0.15
+ },
+ "kinggilt": {
+  "w": 256,
+  "h": 256,
+  "tile": [
+   0.25,
+   0.25
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#f0cb7c",
+  "roughMean": 0.2
+ },
+ "kingmantle": {
+  "w": 1024,
+  "h": 1024,
+  "tile": [
+   1,
+   1
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#e1ded9",
+  "roughMean": 0.766
+ },
+ "kingtabard": {
+  "w": 512,
+  "h": 1024,
+  "tile": [
+   1,
+   1
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#e0dbd1",
+  "roughMean": 0.728
+ },
+ "lead": {
+  "w": 1024,
+  "h": 1024,
+  "tile": [
+   2,
+   2
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#7f8589",
+  "roughMean": 0.583
+ },
+ "marble_chk": {
+  "w": 1024,
+  "h": 1024,
+  "tile": [
+   3,
+   3
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#aaa79e",
+  "roughMean": 0.202
+ },
+ "marble_d": {
+  "w": 1024,
+  "h": 1024,
+  "tile": [
+   3,
+   3
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#2c352f",
+  "roughMean": 0.171
+ },
+ "marble_w": {
+  "w": 1024,
+  "h": 1024,
+  "tile": [
+   3,
+   3
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#e5e1d7",
+  "roughMean": 0.192
+ },
+ "oak": {
+  "w": 1024,
+  "h": 512,
+  "tile": [
+   2,
+   1
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#4d3925",
+  "roughMean": 0.673
+ },
+ "oak_pale": {
+  "w": 1024,
+  "h": 512,
+  "tile": [
+   2,
+   1
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#887b65",
+  "roughMean": 0.83
+ },
+ "plaster": {
+  "w": 1024,
+  "h": 1024,
+  "tile": [
+   4,
+   4
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#d3c7b0",
+  "roughMean": 0.88
+ },
+ "rock": {
+  "w": 1024,
+  "h": 1024,
+  "tile": [
+   8,
+   8
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#7b7569",
+  "roughMean": 0.9
+ },
+ "rope": {
+  "w": 512,
+  "h": 512,
+  "tile": [
+   0.3,
+   0.3
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#927f59",
+  "roughMean": 0.9
+ },
+ "rubble": {
+  "w": 2048,
+  "h": 2048,
+  "tile": [
+   4,
+   4
+  ],
+  "heightRange": [
+   -0.01074,
+   0.02987
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm",
+   "h"
+  ],
+  "mean": "#aa9f8a",
+  "roughMean": 0.895
+ },
+ "shieldwood": {
+  "w": 512,
+  "h": 1024,
+  "tile": [
+   0.3,
+   0.6
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#776753",
+  "roughMean": 0.769
+ },
+ "slate": {
+  "w": 1024,
+  "h": 1024,
+  "tile": [
+   2,
+   2
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#4c535c",
+  "roughMean": 0.589
+ },
+ "stained": {
+  "w": 1024,
+  "h": 2048,
+  "tile": [
+   1,
+   2
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#958d84",
+  "roughMean": 0.291
+ },
+ "stained_rose": {
+  "w": 2048,
+  "h": 2048,
+  "tile": [
+   1,
+   1
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#676061",
+  "roughMean": 0.506
+ },
+ "steel": {
+  "w": 1024,
+  "h": 1024,
+  "tile": [
+   1,
+   1
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#bcbdc1",
+  "roughMean": 0.268
+ },
+ "step": {
+  "w": 1024,
+  "h": 1024,
+  "tile": [
+   2,
+   2
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#b6ad98",
+  "roughMean": 0.689
+ },
+ "tabard": {
+  "w": 512,
+  "h": 1024,
+  "tile": [
+   1,
+   1
+  ],
+  "alpha": true,
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#53261f",
+  "roughMean": 0.879
+ },
+ "trim": {
+  "w": 1024,
+  "h": 1024,
+  "tile": [
+   2,
+   2
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#d7cdb8",
+  "roughMean": 0.68
+ },
+ "wax": {
+  "w": 512,
+  "h": 512,
+  "tile": [
+   0.3,
+   0.3
+  ],
+  "maps": [
+   "a",
+   "n",
+   "orm"
+  ],
+  "mean": "#e6d8ba",
+  "roughMean": 0.408
+ }
+}

@@ -1,0 +1,30 @@
+import { Mesh } from '../lib/mesh.js';
+import { T, RY, X } from '../lib/math.js';
+import { wall } from '../kit/arch.js';
+import { vaultBay, barrelVault, colonnette, pier } from '../kit/vault.js';
+import { stairs, gableRoof, pyramidRoof, spire, balustrade, newel, blindArcade, canopy } from '../kit/build.js';
+import { preview } from '../lib/raster.js';
+const out = (n) => new URL(`../../out/arch/${n}.png`, import.meta.url).pathname;
+let t0 = Date.now();
+// A: three vaulted bays on piers, seen from inside
+const A = new Mesh();
+for (let i = 0; i < 3; i++) A.add(vaultBay({ w: 7, d: 6, hs: 7, rise: 3.6, ribs: { n: i === 0, s: true, e: true, w: true } }), T(0, 0, i * 6));
+for (let i = 0; i <= 3; i++) for (const sx of [-1, 1]) A.add(pier({ R: 0.42, h: 7 }), T(sx * 3.5, 0, i * 6 - 3));
+A.quad('flag', [-6, 0, 18], [6, 0, 18], [6, 0, -6], [-6, 0, -6]);
+A.add(colonnette({ r: 0.16, h: 3.2 }), T(-1.2, 0, 1)); A.add(colonnette({ r: 0.16, h: 3.2, abacus: 'square' }), T(0, 0, 1)); A.add(colonnette({ r: 0.16, h: 3.2, abacus: 'oct' }), T(1.2, 0, 1));
+let r = preview(out('vault'), A, [{ eye: [0.5, 1.7, 16.5], target: [0, 5.6, 0], fov: 65 }, { eye: [1.6, 1.6, 4.6], target: [0, 1.8, 1], fov: 55 }, { eye: [8, 12, 22], target: [0, 6, 6], fov: 50 }], { w: 700, h: 600, cols: 3, sun: [0.5, 0.5, 0.7] });
+console.log('vault', r.tris, Date.now() - t0); t0 = Date.now();
+// B: stairs, balustrade, blind arcade, niche + canopy, roofs
+const B = new Mesh();
+B.add(stairs({ w: 6, n: 18 }), T(0, 0, 0));
+B.add(balustrade(6.12, {}), X(T(0, 0, 3.1), T(0, 0, 0))); 
+B.add(newel({ s: 0.6, h: 1.6 }), T(-0.4, 0, 3.4)); B.add(newel({ s: 0.6, h: 1.6 }), T(-0.4, 0, -3.4));
+B.add(wall({ L: 16, H: 9, t: 1.2, openings: [{ x: 12.5, w: 1.1, y0: 3.4, ys: 5.2, r: 1.0, kind: 'niche', depth: 0.5, orders: 1 }] }), X(T(8, 0, -6), RY(0)));
+B.add(blindArcade(9, { h: 3.2 }), T(8.5, 0, -6));
+B.add(canopy(1.1), T(20.5, 6.25, -6));
+B.add(gableRoof({ L: 16, W: 7 }), T(8, 9, -9.5));
+B.add(pyramidRoof({ w: 5, d: 5, h: 6 }), T(28, 4, -8)); B.box('ashlar', [25.5, 0, -10.5], [30.5, 4, -5.5]);
+B.add(spire({ R: 2, h: 12 }), T(34, 3, -8));
+B.quad('flag', [-6, 0, 12], [40, 0, 12], [40, 0, -14], [-6, 0, -14]);
+r = preview(out('kit2'), B, [{ eye: [-6, 4, 9], target: [4, 2, 0], fov: 50 }, { eye: [16, 3, 3], target: [16, 3, -6], fov: 60 }, { eye: [20.5, 5, -2], target: [20.5, 5.2, -6], fov: 45 }, { eye: [24, 14, 14], target: [22, 8, -8], fov: 50 }], { w: 700, h: 600, cols: 2, sun: [-0.5, 0.5, 0.7] });
+console.log('kit2', r.tris, Date.now() - t0);

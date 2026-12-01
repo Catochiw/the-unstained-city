@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>无垢城</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" id="ui-css" href="js/game/ui.css">
+<script type="importmap">
+{ "imports": { "three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/examples/jsm/", "three-mesh-bvh": "/vendor/three-mesh-bvh/build/index.module.js" } }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="veil"></div>
+<div id="title">
+  <div class="rule"></div>
+  <h1>无垢城</h1>
+  <p class="sub">THE UNSTAINED CITY</p>
+  <p id="status">正在砌石……</p>
+  <p id="run"></p>
+  <p class="tip">Esc · 菜单与设置　　Tab · 行囊</p>
+</div>
+<div id="area"><span id="areaName"></span><i></i><em id="areaSub"></em></div>
+<div id="hint">W A S D 行走 · 鼠标环顾 · Shift 疾行 · Tab 行囊 · Esc 菜单 · T 巡礼 · M 换天光</div>
+<div id="ui"></div>
+<div id="dbg"></div>
+<script>
+  // The few words on the page before the modules have loaded, in the player's language. (The page is written in Chinese; this
+  // puts English in its place where English is the language — the same rule as js/settings.js and js/game/lang.js, which take
+  // over once they are there: an address's ?lang=, else what was chosen before, else Chinese for whoever already has a save,
+  // else what the browser asks for.)
+  (function () {
+    // EARLY: each language's words for this first screen (tools/i18n-early.mjs writes it from game/lang/*.js)
+    var TOUCH = /*TOUCH*/{"de":["Dieses Spiel wird mit Tastatur und Maus oder mit einem Controller gespielt. Auf einem Handy oder Tablet sind etwa 120 MB herunterzuladen.","Trotzdem laden"],"en":["This game is played with a keyboard and mouse, or a controller. On a phone or tablet it is about 120 MB to download.","Load it anyway"],"es":["Este juego se juega con teclado y ratón, o con un mando. En un móvil o una tableta son unos 120 MB de descarga.","Cargar de todos modos"],"fr":["Ce jeu se joue au clavier et à la souris, ou à la manette. Sur un téléphone ou une tablette, il faut télécharger environ 120 Mo.","Charger quand même"],"ja":["このゲームはキーボードとマウス（またはコントローラー）で遊びます。スマートフォンやタブレットでは約 120 MB のダウンロードになります。","それでも読み込む"],"ko":["이 게임은 키보드와 마우스(또는 게임패드)로 즐기도록 만들어졌습니다. 휴대폰이나 태블릿에서는 약 120MB를 내려받아야 합니다.","그래도 불러오기"],"pt":["Este jogo é jogado com teclado e mouse, ou com um controle. No celular ou tablet são cerca de 120 MB para baixar.","Carregar mesmo assim"],"ru":["В эту игру играют клавиатурой и мышью или геймпадом. На телефоне или планшете нужно скачать около 120 МБ.","Всё равно загрузить"],"zh-Hant":["這個遊戲要用鍵盤和滑鼠（或遊戲手把）來玩。在手機和平板上，大約要下載 120 MB。","仍然載入"],"zh":["这个游戏要用键盘和鼠标（或游戏手柄）来玩。在手机和平板上，大约要下载 120 MB。","仍然载入"]}/*/TOUCH*/;
+    var EARLY = /*EARLY*/{"de":["Die Unbefleckte Stadt","Die Steine werden gesetzt …","Esc · Menü und Einstellungen　　Tab · das Bündel","W A S D gehen · Maus umsehen · Shift rennen · Tab Bündel · Esc Menü · T Rundgang · M Licht wechseln"],"en":["The Unstained City","Laying the stones…","Esc · menu and settings　　Tab · the pack","W A S D walk · mouse look · Shift run · Tab pack · Esc menu · T guided walk · M change the light"],"es":["La Ciudad Inmaculada","Colocando las piedras…","Esc · menú y ajustes　　Tab · el morral","W A S D caminar · ratón mirar · Shift correr · Tab morral · Esc menú · T visita guiada · M cambiar la luz"],"fr":["La Cité Immaculée","On pose les pierres…","Esc · menu et réglages　　Tab · la besace","W A S D marcher · souris regarder · Shift courir · Tab besace · Esc menu · T visite guidée · M changer la lumière"],"ja":["無垢の都","石を積んでいる……","Esc · メニューと設定　　Tab · 背嚢","W A S D 移動 · マウス 見回す · Shift 疾走 · Tab 背嚢 · Esc メニュー · T 巡礼 · M 空模様"],"ko":["무구성","돌을 쌓는 중…","Esc · 메뉴와 설정　　Tab · 행낭","W A S D 걷기 · 마우스 둘러보기 · Shift 달리기 · Tab 행낭 · Esc 메뉴 · T 순례 · M 하늘빛 바꾸기"],"pt":["A Cidade Imaculada","Assentando as pedras…","Esc · menu e opções　　Tab · o alforje","W A S D andar · mouse olhar · Shift correr · Tab alforje · Esc menu · T passeio guiado · M mudar a luz"],"ru":["Непорочный град","Кладём камни…","Esc · меню и настройки　　Tab · котомка","W A S D идти · мышь обзор · Shift бег · Tab котомка · Esc меню · T паломничество · M сменить свет"],"zh-Hant":["無垢城","正在砌石……","Esc · 選單與設定　　Tab · 行囊","W A S D 行走 · 滑鼠環顧 · Shift 疾行 · Tab 行囊 · Esc 選單 · T 巡禮 · M 換天光"]}/*/EARLY*/;
+    var CODES = { zh: 1, 'zh-Hant': 1, en: 1, ja: 1, ko: 1, es: 1, fr: 1, de: 1, pt: 1, ru: 1 }, CJK = { zh: 1, 'zh-Hant': 1, ja: 1, ko: 1 };
+    var langOf = function (tag) { var l = String(tag || '').toLowerCase(); if (/^zh-(tw|hk|mo)\b|^zh-hant/.test(l)) return 'zh-Hant'; if (l.indexOf('zh') === 0) return 'zh'; var b = l.split('-')[0]; return CODES[b] && b !== 'zh' ? b : null; };
+    var lang = 'zh', $ = function (q) { return document.querySelector(q); };
+    try {
+      var q = new URLSearchParams(location.search), s = JSON.parse(localStorage.getItem('unstained-city.citadel.settings.v1') || 'null');
+      if (CODES[q.get('lang')]) lang = q.get('lang');
+      else if (q.has('shot') || q.has('uitest')) lang = 'zh';
+      else if (s && CODES[s.lang]) lang = s.lang;
+      else if (!localStorage.getItem('unstained-city.citadel.save.v1')) { lang = 'en'; var ls = [navigator.language].concat(navigator.languages || []); for (var i = 0; i < ls.length; i++) { var c = langOf(ls[i]); if (c) { lang = c; break; } } }
+    } catch (e) { /* no storage: as written */ }
+    var h = document.documentElement; h.dataset.lang = lang; h.dataset.script = CJK[lang] ? 'cjk' : 'latin'; h.lang = lang === 'zh' ? 'zh-Hans' : lang === 'pt' ? 'pt-BR' : lang;
+    var w = lang !== 'zh' && (EARLY[lang] || EARLY.en);
+    if (w) {
+      document.title = w[0]; $('#title h1').textContent = w[0]; $('#title .sub').textContent = ''; $('#status').textContent = w[1];
+      $('#title .tip').textContent = w[2]; $('#hint').textContent = w[3];
+    }
+    // The game itself. On a phone or tablet with nothing but a touch screen it cannot be played (keys and a mouse, or a
+    // controller) and it is a large download: say so, and load it only when asked.
+    var start = function () { var m = document.createElement('script'); m.type = 'module'; m.src = 'js/main.js'; document.body.appendChild(m); };
+    var touchOnly = false; try { touchOnly = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches; } catch (e) { /* an old browser: as a desktop */ }
+    if (touchOnly && !/[?&]touch\b/.test(location.search)) {
+      var tw = TOUCH[lang] || TOUCH.en, b = document.createElement('button'); $('#status').textContent = tw[0]; b.id = 'touchgo'; b.textContent = tw[1];
+      b.onclick = function () { b.remove(); $('#status').textContent = w ? w[1] : '正在砌石……'; start(); }; $('#title').appendChild(b);
+    } else start();
+    // Opened as a file (or as a static preview) the modules and the world cannot load: say so instead of waiting forever.
+    if (location.protocol !== 'http:' && location.protocol !== 'https:') $('#status').textContent = lang !== 'zh'
+      ? 'This has to be served, not opened as a file: run npm start (node serve.js) in the game folder, then open http://localhost:8790'
+      : '需要通过本地服务打开：在游戏文件夹里运行 npm start（即 node serve.js），再访问 http://localhost:8790';
+  })();
+</script>
+</body>
+</html>

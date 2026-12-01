@@ -1,0 +1,212 @@
+// English. The same keys as lang/zh.js, and the game's content (items, foes, spells, places) by id.
+// Written as English, not rendered from the Chinese: where a line does not travel, it says its own thing.
+// An item added to data.js may carry its English beside its Chinese — `sub` (its English name) and `en: { desc, perk }` —
+// and then needs no entry here.
+const ORD = ['', 'First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth', 'Ninth', 'Tenth', 'Eleventh', 'Twelfth'];
+const ord = (n) => ORD[n] || n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th');
+const ONES = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+/** 21 → twenty-one */
+const words = (n) => (n < 20 ? ONES[n] || String(n) : n < 100 ? TENS[Math.floor(n / 10)] + (n % 10 ? '-' + ONES[n % 10] : '') : String(n));
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const s = (n) => (n === 1 ? '' : 's');
+
+export const EN = {
+  $name: 'English',
+
+  // ── the page
+  'page.title': 'The Unstained City', 'page.sub': '', 'page.doc': 'The Unstained City',
+  'page.touch': 'This game is played with a keyboard and mouse, or a controller. On a phone or tablet it is about 120 MB to download.', 'page.touch.go': 'Load it anyway', 'page.laying': 'Laying the stones…', 'page.layingPct': 'Laying the stones {n}%', 'page.lamps': 'Lighting the lamps…', 'page.enter': 'Click · enter the city',
+  'page.run': 'Life {blood} · Level {level} · continue',
+  'page.tip': 'Esc · menu and settings　　Tab · the pack',
+  'page.hint': 'W A S D walk · mouse look · Shift run · Tab pack · Esc menu · T guided walk · M change the light',
+  'page.enter.pad': 'Press {a} · enter the city', 'page.tip.pad': '☰ · menu and settings　　⧉ · the pack',
+  'page.hint.pad': 'Left stick walk · right stick look · press the left stick in to run · ⧉ pack · ☰ menu · d-pad ↑ guided walk · → change the light',
+  'page.failed': 'Could not load: {why}',
+  'page.file': 'This has to be served, not opened as a file: run node serve.js in white-city/citadel, then open http://localhost:8790',
+  'mood.dusk': 'Golden Dusk', 'mood.dusk.sub': '', 'mood.eclipse': 'Eclipse', 'mood.eclipse.sub': '',
+
+  // ── the fight's interface
+  'hud.pilgrim': 'The Pilgrim', 'hud.pilgrim.sub': '',
+  'hud.wrath': 'Wrath', 'hud.magic': 'Magic',
+  'hud.move': 'Move', 'hud.space': 'Space', 'hud.leap': 'Leap', 'hud.dodge': 'Dodge', 'hud.shield': 'Shield', 'hud.swing': 'Swing',
+  'hud.life': 'Life', 'hud.toSpend': 'To spend', 'hud.draught': 'Draught', 'hud.shieldBroken': 'Broken',
+  'word.great': 'Perfect Parry', 'word.parry': 'Parry', 'word.shieldBreak': 'Shield Broken', 'word.block': 'Blocked', 'word.dodge': 'Dodged', 'word.break': 'Guard Broken', 'word.wrath': 'Wrath',
+
+  // ── notices
+  'toast.mastered': 'Mastered · {name}', 'toast.points': 'Attribute points +{n}', 'toast.level': 'Level {n}',
+  'toast.toSpend': ({ n }) => `${n} point${s(+n)} to spend`, 'toast.toSpend.sub': 'Tab · the pack · Attributes',
+  'toast.bossGear': 'Taken from the fallen · Tab · the pack',
+  'toast.gacha': 'Pulled from the gacha · Tab · the pack',
+  'toast.padOn': 'Controller connected', 'toast.padOff': 'Controller disconnected',
+
+  // ── the pack
+  'pack.title': 'The Pack', 'pack.title.sub': '',
+  'leaf.gear': 'Equipment', 'leaf.shop': 'Store', 'leaf.stats': 'Attributes', 'leaf.road': 'The Road',
+  'foot.choose': 'Choose', 'foot.slot': 'Slot', 'foot.confirm': 'Confirm', 'foot.sell': 'Sell', 'foot.page': 'Page', 'foot.point': 'Add a point', 'foot.close': 'Close',
+  'pack.worn': 'Worn', 'pack.mastered': 'Mastered', 'pack.empty': 'Nothing here yet.<br>Try the store.',
+  'pack.cap.shop': 'Store', 'pack.cap.own': 'Owned', 'pack.perkMark': 'Has a property of its own',
+  'slots.weapon': '', 'slots.shield': '', 'slots.helm': '', 'slots.armor': '', 'slots.ring': '',
+  'detail.total': 'Total', 'detail.enchant': 'Enchantment', 'detail.enchant.note': 'added to every hit, unless the foe is immune', 'kw.cut': 'Damage of your cuts: every cut you land while its guard is open (combo finishers too) — not the wrath strike, spells, counters or bleed-outs. What is reckoned from a cut (procs, burning, venom, summons) grows with it.', 'kw.crit': 'Critical hits: only cuts can be critical (attack spells too, in the Best in Slot robe; never the wrath strike or counters); every piece that can strike critically rolls for itself, and when several land at once, their multipliers multiply.', 'kw.vuln': 'Vulnerable: each stack makes everything the foe takes 8% more (cuts, procs, bleed-outs, burning, venom, spells, the wrath strike, summons, counters), up to 10 stacks; four seconds without a new stack, they fade one every 1.2 seconds.', 'kw.store': 'Gathered force: added to your attack on your next cut (a wrath strike too), so every multiplier of that cut applies to it; unused for eight seconds, it is lost.', 'detail.perk': 'Property',
+  'detail.ward': 'Ward', 'detail.ward.note': 'when you block, this does not pass the shield',
+  'detail.mastery': 'Mastery', 'detail.toMaster': 'To master',
+  'detail.buy': 'Buy', 'detail.equip': 'Wear', 'detail.isWorn': 'Worn', 'detail.sell': 'Sell', 'detail.price': 'Price', 'detail.sellsFor': 'Sells for',
+  'detail.fine.mastered': 'A thing mastered sells for half its price.', 'detail.fine.unmastered': 'Unmastered, a thing sells for a quarter of its price; mastered, for half.',
+  'detail.fine.but': 'It would fetch {n} gold now, but {why}.',
+  'note.bought': 'Bought · {name}', 'note.equipped': 'Now worn · {name}', 'note.worn': 'Already worn', 'note.sold': 'Sold · {name} · +{n} gold', 'note.stat': '{name} +1',
+  'spell.heals': 'Heals', 'spell.shield': 'Shield', 'spell.damage': 'Damage',
+
+  // ── attributes
+  'stats.level': 'Level {n}', 'stats.top': 'The summit', 'stats.points': 'Points to spend', 'stats.pointsHow': '+{a} a level · +{b} for each thing mastered',
+  'stats.wins': 'Victories', 'stats.falls': 'Falls', 'stats.own': 'Own', 'stats.gear': 'Gear', 'stats.total': 'Total', 'stats.inFight': 'In a fight',
+  'stats.comes.health': 'Life', 'stats.comes.attack': 'Damage a hit', 'stats.comes.shield': 'Blows withstood', 'stats.comes.magic': 'Magic refills', 'stats.sec': 's',
+  'stat.en.health': '', 'stat.en.attack': '', 'stat.en.shield': '', 'stat.en.magic': '',
+
+  // ── the road
+  'road.life': ({ n }) => `The ${ord(n)} Life`, 'road.life.sub': '',
+  'road.draughts': 'Draughts', 'road.draughts.how': 'H · drunk out of a fight, it makes you whole',
+  'road.cap': 'The road of this life', 'road.cap.sub': '', 'road.fallen': 'Fallen', 'road.unknown': '· · ·',
+  'road.restart': 'Walk this life again', 'road.restart.help': 'Every foe back at its post, the chests shut and the purses lying where they lay, your life made whole. Level, gear and gold are kept, and the count of lives does not change.',
+  'road.reset': 'Erase the save', 'road.reset.help': 'Back to the very beginning: level, gear, gold, draughts and the count of lives, all gone. It cannot be undone.',
+  'road.confirm': 'Confirm', 'road.again': 'Once more',
+  'road.fine': 'Progress is kept by this browser, on this machine: level, gear, gold, draughts, the count of lives, who has fallen and which chests stand open. Export it to play on elsewhere.', 'road.export': 'Export the save', 'road.export.help': 'Keep your progress as a file (copied to the clipboard too), to play on in another browser or on another machine.', 'road.import': 'Import a save', 'road.import.help': 'Bring progress back from an exported file. It replaces the progress you have now.', 'road.note.import': 'Enter again: choose the save file (it replaces your progress)', 'note.export': 'The save file has been downloaded.', 'note.export.both': 'The save file has been downloaded, and copied to the clipboard.', 'note.export.clip': 'No file could be downloaded; the save is on the clipboard — paste it into a text file to keep it.', 'note.export.fail': 'This page can neither download a file nor use the clipboard.', 'note.import.ok': 'Save restored. Starting again on it…', 'note.import.bad': 'That is not a save of this game.',
+  'road.note.reset': 'Enter again: the save will be erased', 'road.note.confirm': 'Enter again to confirm',
+
+  // ── the system menu
+  'sys.paused': 'Paused', 'sys.paused.sub': '',
+  'sys.resume': 'Resume', 'sys.resume.sub': '', 'sys.settings': 'Settings', 'sys.settings.sub': '', 'sys.keys': 'Controls', 'sys.keys.sub': '',
+  'sys.unstuck': 'Unstuck', 'sys.unstuck.sub': 'Stuck? Back to the nearest resting place',
+  'b.unstuck': 'Back on safe ground', 'b.unstuck.sub': 'The nearest resting place', 'b.stuck': 'Stuck?', 'b.stuck.sub': 'Esc → Unstuck',
+  'b.resumed': 'Back where you left off', 'b.resumed.sub': 'This life goes on from here',
+  'stats.respec': 'Respec', 'stats.respec.confirm': 'Click again: take back every point', 'note.respec.confirm': 'Click Respec again and every point you have spent comes back', 'note.respec': '{n} points back, to spend again', 'note.respec.none': 'No points have been spent yet',
+  'sys.pack': 'The Pack', 'sys.pack.sub': 'Equipment · Store · Attributes', 'sys.road': 'The Road and the Save', 'sys.road.sub': 'Walk this life again · Erase the save',
+  'sys.notNow': ' · not in a fight', 'sys.foot.resume': 'Resume', 'sys.foot.back': 'Back', 'sys.foot.adjust': 'Adjust',
+  'set.volume': 'Volume', 'set.sfx': 'Sounds of the fight', 'set.ambience': 'Wind, sea and fire',
+  'set.quality': 'Picture', 'set.quality.auto': 'Auto', 'set.quality.low': 'Low', 'set.quality.mid': 'Medium', 'set.quality.high': 'High', 'set.quality.help': 'Auto gives up sharpness to hold the frame rate when the machine is pressed',
+  'set.mood': 'Light', 'set.sens': 'Look sensitivity', 'set.fov': 'Field of view', 'set.shake': 'Camera shake',
+  'set.legend': 'Key hints', 'set.debug': 'Frame rate and position', 'set.shown': 'Shown', 'set.hidden': 'Hidden',
+  'set.fullscreen': 'Full screen', 'set.on': 'On', 'set.off': 'Off', 'set.defaults': 'Restore the defaults', 'set.lang': 'Language',
+  'keys.walk': 'Walk', 'keys.look': 'Look about', 'keys.run': 'Run', 'keys.leap': 'Leap · dodge, in a fight', 'keys.step': 'Dodge step',
+  'keys.swing': 'Swing · parry', 'keys.flick': 'In a fight, a flick: swing · parry', 'keys.shield': 'Raise the shield', 'keys.wrath': 'Strike of wrath, when full', 'keys.spell': 'Spell, when full; then draw its rune', 'keys.lock': 'Lock or free the view',
+  'keys.chest': 'Open a chest', 'keys.draught': 'Drink a draught, out of a fight', 'keys.pack': 'The pack', 'keys.menu': 'Menu · pause', 'keys.mood': 'Change the light', 'keys.tour': 'The guided walk',
+  'key.mouse': 'Mouse', 'key.space': 'Space',
+  'keys.fine': 'A swing at its guard is stopped. Swing against the line of its blow and you turn it aside: meet what it throws until it loses its balance, and only then can it be cut. What has no steel in it — a door, a boot, the toll of a bell, a stamp on the ground — can only be got out of the way of.',
+
+  // ── after a fight
+  'win.title': 'Victory', 'win.title.sub': '', 'win.who': '{name} has fallen',
+  'said.multicrit': ({ n, k }) => `${n === 2 ? 'Double' : n === 3 ? 'Triple' : n + '-fold'} critical ×${k}`, 'win.fight': 'For the fight', 'win.sum': 'Worth of this fight', 'win.split': 'Split five ways: a share for each thing worn',
+  'win.wasted': 'Mastered', 'win.seal': 'Mastered', 'win.net': 'To your gear', 'win.xp': 'Experience ',
+  'win.points': 'Attribute points', 'win.gold': 'Gold', 'win.go': 'Continue', 'win.go.points': 'Tab · spend the points in the pack',
+  'fall.title': 'Fallen', 'fall.sub': ({ n }) => `The ${ord(n)} Life`, 'fall.sub.last': ({ n }) => `The ${ord(n)} Life Ends`,
+  'fall.p': '{name} still stands where it stood.', 'fall.p.none': 'The road is still there.', 'fall.p.last': '{name} still stands before the throne. This life ends here.', 'fall.it': 'It',
+  'fall.again': 'Fight again', 'fall.restart': 'Walk this life again from the headland', 'fall.next': 'The next life',
+  'blood.years': ({ n }) => `${cap(words(n))} years on`, 'blood.title': ({ n }) => `The ${ord(n)} Life`, 'blood.sub': '',
+  'blood.won': 'The throne does not stay empty.', 'blood.fell': 'Another pilgrim sets foot on the long bridge.',
+  'test.inscription': 'Read the inscription',
+
+  // ── said by other files
+  'b.noHand': 'No hand free', 'b.noHand.sub': 'A draught can only be drunk out of a fight', 'b.drunk': 'Draught drunk', 'b.left': '{n} left',
+  'b.viewLocked': 'View locked', 'b.viewFree': 'View free',
+  'b.guardHolds': 'Its guard cannot be beaten down', 'b.guardHolds.sub': 'Parry, dodge or block what it throws, until it loses its balance',
+  'b.howToParry': 'Swing against the line of its blow: that is a parry',
+  'b.life': 'Life {n}', 'b.walkedAgain': 'Walked again from the headland', 'b.saveErased': 'The save is erased',
+  'b.bars': '{name} bars the way', 'b.bars.sub': 'There is no passing while it stands', 'b.noSuch': 'No such encounter',
+  'b.open': 'Open', 'b.gold': '{n} gold', 'b.chest': 'Chest', 'b.purse': 'Purse', 'b.draught': 'A draught', 'b.draught.sub': 'H · drunk out of a fight · {n} carried', 'b.toPack': 'Tab · the pack',
+  'b.noThing': 'no such thing', 'b.owned': 'already owned', 'b.short': '{n} gold short', 'b.beingWorn': 'it is being worn', 'b.worthless': 'it is worth nothing', 'b.noPoints': 'No points to spend',
+  'bonus.parries': 'Parries × {n}', 'bonus.untouched': 'Untouched', 'bonus.swift': 'Swiftly done', 'bonus.shield': 'Shield unbroken', 'bonus.finish': 'Finishing cuts × {n}', 'bonus.wrath': 'Strike of wrath', 'bonus.spell': 'Spellcraft', 'bonus.cleanDodge': 'Clean dodge',
+  'well.short': 'Not enough gold', 'well.cost': 'A coin for the well is {n} gold', 'well.say.0': 'Plop.', 'well.say.1': 'The well gives nothing back.', 'well.say.2': 'The water stirs.', 'well.say.3': 'Something moves down there.', 'well.pity': ({ n }) => `${n} more coin${+n === 1 ? '' : 's'} and it cannot refuse`,
+  'token.fleet': 'A captain’s sabre · {n} / {of}', 'token.fleet.sub': 'Out of the rock, it runs away as sea water. Other captains are waiting.', 'token.fleet.done': 'The last one ran into the sea too — the drowned fleet answers you',
+  'found.item': 'Found · {name}', 'found.item.sub': 'Tab · the pack · a hidden thing: no store sells it',
+  'combo.toll': 'Toll', 'combo.wrath': 'Wrath',
+
+  // ── the game's content, by id
+  stats: { health: 'Health', attack: 'Attack', shield: 'Shield', magic: 'Magic' },
+  statHelp: {
+    health: 'Each point: 60 more life.',
+    attack: 'Each point: +1 base damage to every cut and wrath strike, before multipliers.',
+    shield: 'Each point: one more point of impact the shield takes in a fight (heavier blows cost more). Spent, it breaks — unless Ward mends it.',
+    magic: 'Each point: +10 damage per level of attack spells, +20 life per level of Mend, and a faster magic meter.',
+  },
+  slots: { weapon: 'Weapon', shield: 'Shield', helm: 'Helm', armor: 'Armour', ring: 'Ring' },
+  slotsMany: { weapon: 'Blades', shield: 'Shields', helm: 'Helms', armor: 'Harness', ring: 'Rings' },
+  elements: { fire: 'Fire', ice: 'Frost', shock: 'Lightning', venom: 'Venom', light: 'Holy Light', dark: 'Shadow' },
+  combos: { huge: 'Threefold', mega: 'Fourfold', ultra: 'Fivefold', toll: 'Toll', wrath: 'Wrath' },
+  foes: {
+    warden: 'The Warden of the Bridge', halberdier: 'The Halberdier of the Long Bridge', gatekeeper: 'The Keeper of the Gate', pruner: 'The Pruner',
+    ringer: 'The Bell-Ringer', seneschal: 'The Seneschal of the Hall', lookout: 'The Watcher of the Sea', king: 'The Unstained King',
+  },
+  places: {
+    'THE HEADLAND': 'The Headland', 'THE LONG BRIDGE': 'The Long Bridge', 'THE TWIN-TOWER GATE': 'The Twin-Tower Gate', 'THE LOWER COURT': 'The Lower Court',
+    'THE CLOISTER': 'The Cloister', 'THE GREAT HALL': 'The Great Hall', 'THE CHAPEL': 'The Chapel', 'THE PARVIS': 'The Parvis', 'THE HALL OF THE THRONE': 'The Hall of the Throne',
+    'THE UNDERCROFT': 'The Undercroft', 'THE GAOL': 'The Gaol', 'THE CISTERN': 'The Cistern', 'THE DEEP CRYPT': 'The Deep Crypt',
+    'THE SEA STAIR': 'The Sea Stair', 'THE CHAPEL OF THE DROWNED': 'The Chapel of the Drowned', "THE SMUGGLERS' STORE": "The Smugglers' Store", 'THE SEA GATE': 'The Sea Gate', 'THE HARBOUR': 'The Harbour',
+  },
+  spells: {
+    mend: { name: 'Mend', desc: 'Restores life.' },
+    ward: { name: 'Ward', desc: 'Mends the shield; even a broken one is made good.' },
+    cinder: { name: 'Cinder', desc: 'A gout of fire flung at the foe. No guard stops it, and it breaks off the blow it was making; a foe immune to fire takes only as much damage as you have Magic points — unless you wear the Best in Slot robe.' },
+    rime: { name: 'Rime', desc: 'Frost driven into the joints of its harness. No guard stops it, and it breaks off the blow it was making; a foe immune to frost takes only as much damage as you have Magic points — unless you wear the Best in Slot robe.' },
+    levin: { name: 'Levin', desc: 'A stroke of lightning. No guard stops it, and it breaks off the blow it was making; a foe immune to lightning takes only as much damage as you have Magic points — unless you wear the Best in Slot robe.' },
+    blight: { name: 'Blight', desc: 'Venom that seeps into the harness. No guard stops it, and it breaks off the blow it was making; a foe immune to venom takes only as much damage as you have Magic points — unless you wear the Best in Slot robe.' },
+    halo: { name: 'Halo', desc: 'A ring of holy flame. No guard stops it, and it breaks off the blow it was making; a foe immune to holy light takes only as much damage as you have Magic points — unless you wear the Best in Slot robe.' },
+    umbra: { name: 'Umbra', desc: 'The shadow of the black sun. No guard stops it, and it breaks off the blow it was making; a foe immune to shadow takes only as much damage as you have Magic points — unless you wear the Best in Slot robe.' },
+  },
+  items: {
+    w_warden: { name: 'Warden\'s Sword', desc: 'The gate wardens\' regulation arming sword. Its edge has been reground three times, and it is still true.' },
+    w_ferry: { name: 'Bridge-Ferrier', desc: 'Broad in the blade and short, its guard a length of bridge-nail worn bright.' },
+    w_ember: { name: 'Ember Falchion', desc: 'Single-edged and heavy in the back. Once drawn, a dull red stays along its edge.' },
+    w_rime: { name: 'Rimeoath', desc: 'The sword the night-watch held to take their oath. Held long, it numbs the hand.' },
+    w_vesper: { name: 'Vesper Sword of State', desc: 'The sword of state the chapel brought out at the evening bell, its cross gilded. It had never drawn blood — until now.' },
+    w_eclipse: { name: 'Eclipse', desc: 'Black steel, with a channel down its spine that gives back no light. Forged, they say, after that black sun.' },
+    s_plank: { name: 'Plank Shield', desc: 'Three oak boards, an iron band, one old cleft.' },
+    s_kite: { name: 'Iron-Rimmed Kite', desc: 'Drawn to a point below: it will keep half a leg.' },
+    s_gate: { name: 'Gateward Pavise', desc: 'The square shield of the garrison of the Twin-Tower Gate, the city\'s badge burnt into its face.' },
+    s_rime: { name: 'Rimebound Targe', desc: 'The bronze boss at its heart is white with frost the year round.' },
+    s_seal: { name: 'Shield of the Seal', desc: 'Its face bears the seal: the bell within its ring. The chapel cast only seven.' },
+    s_wheel: { name: 'The Dark Wheel', desc: 'A ring of black steel with nothing at its centre, like a sun with the heart bitten out.' },
+    h_kettle: { name: 'Kettle Hat', desc: 'Broad in the brim. Better against rain than against swords.' },
+    h_bascinet: { name: 'Bascinet', desc: 'A pointed helm, with a curtain of mail for the neck.' },
+    h_great: { name: 'Great Helm', desc: 'One slit to see by. It is very quiet inside.' },
+    h_crown: { name: 'Crowned Helm', desc: 'A circlet of gilt lilies is forged about its brow. Whoever wears it need not give a name.' },
+    h_eclipse: { name: 'Corona', desc: 'A helm of black steel, the points of its crown splayed outward like the sun\'s.' },
+    a_gambeson: { name: 'Gambeson', desc: 'Thick quilted linen stuffed with tow, worn to a shine at the shoulders.' },
+    a_mail: { name: 'Hauberk', desc: 'Riveted rings of iron: thirty thousand to the coat.' },
+    a_plate: { name: 'Warden\'s Plate', desc: 'Breast, shoulders and skirt, all of it there. The last the city\'s smiths turned out.' },
+    a_gilt: { name: 'Gilt Harness', desc: 'A beaded line of gilding runs along every edge. Made for a coronation that never came.' },
+    a_eclipse: { name: 'Umbral Harness', desc: 'Black steel. It gives back no firelight.' },
+    r_ash: { name: 'Ashen Band', desc: 'A ring of smoke-blackened iron. It warms a little when the fist closes.' },
+    r_spark: { name: 'Kindling Ring', desc: 'A garnet is set in it, and something like a fire turns inside the stone.' },
+    r_frost: { name: 'Rime Signet', desc: 'Silver, with a blue stone. Breathe on it and the stone clouds over.' },
+    r_storm: { name: 'Levin Ring', desc: 'Gold, with a flaw across its yellow stone: left there, they say, by lightning.' },
+    r_eclipse: { name: 'Ring of the Dark Sun', desc: 'Black gold, a violet stone. Do not look at it for long.' },
+    // the catchword pieces: the names are the day's catchwords; what they do is meant in earnest
+    w_la: { name: 'Bottom of the List', desc: 'Rusted until its edge went round. The smith keeps a ranking of everything he has made; this is under all of it, in a tier he had to add.',
+      perk: 'It hits softer than almost any other blade — but every cut builds wrath three times as fast.' },
+    w_bbq: { name: 'Well Done', desc: 'The dull red along its back has burnt through to a bright orange. What it touches is generally finished: cooked, as they say, right through.',
+      perk: 'A cut leaves the foe burning for three seconds: a fifth of that cut again, each second. Another cut keeps it burning, at the heaviest one’s rate; it never takes the last of its life.' },
+    w_toll: { name: 'The Tolling Blade', desc: 'Recast from the bronze of a bell that cracked. On every fifth stroke it rings once more for that bell.',
+      perk: 'Every fifth cut tolls: a ring of sound goes out and strikes again, as hard as that cut.' },
+    w_broke: { name: 'It Got to Me', desc: 'A dark red blade, like a remark that lands exactly where it hurts. Those it finds take a long while to pull themselves together.',
+      perk: 'A guard its bearer breaks stays broken three-tenths longer, and every break lays three stacks of Vulnerable on the foe.' },
+    w_hang: { name: 'The Tamper', desc: 'Broad, short and heavy, its fuller run with gold, made in the likeness of the rammers that packed the city\'s foundations. Top of the list, and nobody argues.',
+      perk: 'The last blow of a pattern counts for 0.75 more, and the ground shakes where it lands.' },
+    s_lock: { name: 'Hard Lock', desc: 'A face of cold blue steel with one silver stud at its heart. Whoever is stopped by it stands where they are for a while, thinking it over.',
+      perk: 'A perfect parry fills the foe\'s hidden measure half as much again, and a guard broken by one stays down 0.6 seconds longer.' },
+    s_corona: { name: 'The Corona', desc: 'The bitten sun, turned inside out and cast in gilt: the heart still empty, and the light going outward through it.',
+      perk: 'Every blow taken on it, if the shield holds, throws off the fire of the corona: the foe burns for three seconds, losing 12% of the blow you stopped each second. Another block keeps it burning, at the heaviest blow’s rate; it never takes the last of its life.' },
+    h_ahead: { name: 'Far Ahead', desc: 'Black steel, and a crown forged a hand higher than anybody else\'s. Its wearer opens every conversation by saying where they stand.',
+      perk: 'Every fight begins with at least four-tenths of your wrath already gathered.' },
+    h_alive: { name: 'Still Breathing', desc: 'Its visor is lined with old felt that keeps the warmth of the last head inside it. Its one great gift is that you are still breathing.',
+      perk: 'Once a fight: the blow that would have ended you leaves one point of life, and for a moment nothing can touch you.' },
+    a_ox: { name: 'Beast of Burden', desc: 'Two bright tracks across the shoulders, worn there by a carrying-pole. Its wearer does the most work; for once, they are also paid the most.',
+      perk: 'A fight won pays 30% more gold and 15% more experience.' },
+    a_mog: { name: 'Outclassed', desc: 'Black steel, every ridge picked out in gold. It does not argue. It only ranks.',
+      perk: 'Against a foe whose level is no higher than yours, your cuts deal a quarter more.' },
+    r_meek: { name: 'I\'ll Behave', desc: 'A band of iron rubbed pale. Those who have been beaten wear it, and ask only to be let off.',
+      perk: 'For five seconds after you are struck, you take four-tenths less.' },
+    r_self: { name: 'Kind to Yourself', desc: 'Silver, with a green stone. A line is cut inside the band, addressed to whoever is wearing it.',
+      perk: 'In a fight, four seconds without swinging or being struck and your life begins to mend: 2% of the whole, each second.' },
+    r_ease: { name: 'At Ease', desc: 'It sits a little loose, and turns without a sound. The less the hurry, the surer the parry.',
+      perk: 'Parries are judged more kindly: a swing begun 0.08 seconds earlier still counts.' },
+  },
+};

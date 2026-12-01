@@ -1,0 +1,814 @@
+// Interface of the fight and the growth system: the duel HUD, the small mark while walking, the pack (equipment, store,
+// attributes) and the screens after a fight. It only reads `hud` / `game` and listens to `bus`; the one thing it says back is
+// bus.emit('ui-continue', { from: 'victory' | 'defeat' }) when a result screen is dismissed.
+//
+//   initUI(ctx)    ctx: { game, hud, bus, data, icons: { get(id) → Promise<string|null> }, canOpenMenu() → bool, onMenu(open: bool) }
+//   updateUI(dt)   once a frame
+//   refreshIcons() forget cached pictures (call when the icon renderer becomes available)
+//
+// The duel HUD is deliberately bare — the foe's own motion is the tell, the interface does not explain the fight:
+// the pilgrim's name, level and life top-left with the strike of wrath (Q) under it · the foe's name, level and life
+// top-right with the magic meter (O) under it · the shield and its remaining points bottom-centre · numbers over the foe ·
+// one short heavy word for what just happened, set in the band between the two plates so that it never covers the foe ·
+// a small legend of the keys that fades a few seconds into a fight (and is there again while walking) · the runes of the
+// ring while a spell is being drawn. Notices sent during a fight (bus 'toast') sit low on the left, out of the way.
+// `hud.threat`, `hud.combo`, `hud.enemy.string / phase / open` and bus 'string' | 'stage' | 'clang' | 'fizzle' | 'finish' are not shown.
+// Keys: Tab opens / closes the pack (Esc closes). Inside: Q / E change leaf · A D or ← → change slot (1–5 jump) ·
+// W S or ↑ ↓ choose · Enter / Space act (equip, buy, spend a point) · X sell. After a fight: Enter / Space to go on.
+// A game controller presses the same keys (gamepad.js); while one is in use, every key cap shows its button instead (keycaps).
+// Test views: ?uitest=hud|menu|shop|stats|road|sys (&uipage=settings|keys)|victory|defeat|blood|explore (+ &uit=<seconds> to freeze the HUD mock at a moment,
+// &uislot=0..4, &uisel=n). They run on a throw-away profile and never write to localStorage.
+
+import { L, t, LANGS } from './lang.js';
+import { pad, padCap } from '../gamepad.js';
+
+let C = null, R = null, T = 0, TEST = null, dirty = false;
+const E = {};
+const M = { open: false, leaf: 'gear', slot: 0, sel: { gear: [0, 0, 0, 0, 0], shop: [0, 0, 0, 0, 0] }, stat: 0, road: 0, arm: null };
+const S = { result: null, fallen: false, pending: [], bars: {}, last: {}, lit: {}, lastMode: null, lastEnemy: null, slot: 0, duelAt: 0, wrathAt: -9, mute: false };
+// (everything the player reads is said through lang.js: the strings below are keys of its tables, not text)
+const LEAVES = [['gear', 'leaf.gear'], ['shop', 'leaf.shop'], ['stats', 'leaf.stats'], ['road', 'leaf.road']];
+// the system menu (Esc): everything stops while it is open. Y: is it open, which page, which row.
+const Y = { open: false, page: 'main', i: 0, j: 0, locked: false };
+const SYS = [
+  { id: 'resume', name: 'sys.resume', sub: 'sys.resume.sub' },
+  { id: 'settings', name: 'sys.settings', sub: 'sys.settings.sub' },
+  { id: 'keys', name: 'sys.keys', sub: 'sys.keys.sub' },
+  { id: 'pack', name: 'sys.pack', sub: 'sys.pack.sub', walk: true },                 // (walk: not in the middle of a fight)
+  { id: 'unstuck', name: 'sys.unstuck', sub: 'sys.unstuck.sub', walk: true },      // (stuck somewhere: back to the nearest resting place)
+  { id: 'road', name: 'sys.road', sub: 'sys.road.sub', walk: true },
+];
+const pct = (x) => Math.round(x * 100) + '%';
+const SETTINGS = [
+  { k: 'lang', name: 'set.lang', opts: LANGS, raw: true },                                  // (raw: each language is named in itself, not translated)
+  { k: 'volume', name: 'set.volume', min: 0, max: 1, step: 0.1, fmt: pct },
+  { k: 'sfx', name: 'set.sfx', min: 0, max: 1.5, step: 0.1, fmt: pct },
+  { k: 'ambience', name: 'set.ambience', min: 0, max: 1.5, step: 0.1, fmt: pct },
+  { k: 'quality', name: 'set.quality', opts: [['auto', 'set.quality.auto'], ['low', 'set.quality.low'], ['mid', 'set.quality.mid'], ['high', 'set.quality.high']], help: 'set.quality.help' },
+  { k: 'mood', name: 'set.mood', opts: [['dusk', 'mood.dusk'], ['eclipse', 'mood.eclipse']] },
+  { k: 'sens', name: 'set.sens', min: 0.4, max: 2, step: 0.1, fmt: (x) => x.toFixed(1) + '×' },
+  { k: 'fov', name: 'set.fov', min: 50, max: 80, step: 2, fmt: (x) => Math.round(x) + '°' },
+  { k: 'shake', name: 'set.shake', min: 0, max: 1.5, step: 0.1, fmt: pct },
+  { k: 'legend', name: 'set.legend', opts: [[true, 'set.shown'], [false, 'set.hidden']] },
+  { k: 'debug', name: 'set.debug', opts: [[false, 'set.hidden'], [true, 'set.shown']] },
+  { act: 'fullscreen', name: 'set.fullscreen' },
+  { act: 'defaults', name: 'set.defaults' },
+];
+const KEYS_HELP = [
+  ['keys.walk', ['W', 'A', 'S', 'D']], ['keys.look', ['@key.mouse']], ['keys.run', ['Shift']], ['keys.leap', ['@key.space']], ['keys.step', ['@key.space', '+', 'A / D / S']],      // (@: a key named in the language)
+  ['keys.swing', ['J', 'L', 'I', 'K']], ['keys.flick', ['RS'], 'pad'], ['keys.shield', ['U']], ['keys.wrath', ['Q']], ['keys.spell', ['O']], ['keys.lock', ['F']],      // ('pad': a line only a controller has)
+  ['keys.chest', ['E']], ['keys.draught', ['H']], ['keys.pack', ['Tab']], ['keys.menu', ['Esc']], ['keys.mood', ['M']], ['keys.tour', ['T']],
+];
+// what the pilgrim may do about the road itself (each asks to be confirmed: Enter twice)
+const ROAD_ACTS = [
+  { id: 'restart', name: 'road.restart', help: 'road.restart.help' },
+  { id: 'export', name: 'road.export', help: 'road.export.help', now: true },
+  { id: 'import', name: 'road.import', help: 'road.import.help' },
+  { id: 'reset', name: 'road.reset', help: 'road.reset.help', danger: true },
+];
+const KEY_OF = { left: 'J', right: 'L', up: 'I', down: 'K', J: 'J', K: 'K', L: 'L', I: 'I' };
+const DIR_OF = { I: 0, L: 90, K: 180, J: 270 };
+const NUM_AT = [[-118, 6], [112, -10], [-58, -44], [150, 34], [-160, 44], [64, -52]];
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI'];
+const LEGEND_FOR = 8;                                   // seconds into a fight the legend of the keys stays
+
+// ───────────────────────────────────────────────────────────── engraved glyphs (48 × 48, hairline)
+const svg = (inner, cls = '') => `<svg class="g ${cls}" viewBox="0 0 48 48" aria-hidden="true">${inner}</svg>`;
+const SWORD = '<path d="M24 3.5 27.2 10v20.5h-6.4V10z"/><path d="M24 11v18"/><path d="M13.5 30.5h21M13.5 28.6v3.8M34.5 28.6v3.8"/><path d="M22.4 31v8.6M25.6 31v8.6"/><circle cx="24" cy="42.3" r="2.6"/>';
+const HEATER = 'M9.5 7h29v15.5c0 9.6-6.600 16.400-14.5 20.5C16.100 38.900 9.500 32.100 9.500 22.500z';
+const CRACK = 'M27 7l-5.500 11 6 6.500-5.500 10.500 2 7.600';
+const P = {
+  weapon: SWORD,
+  shield: `<path d="${HEATER}"/><path d="M9.5 15.500h29M24 15.500v27"/>`,
+  helm: '<path d="M12.5 41V17C12.500 9.500 17.500 5.500 24 5.500S35.500 9.500 35.500 17v24z"/><path d="M12.5 19.500h23M10.5 41h27M24 5.500v14M24 27v14"/><path d="M15.300 23.400h6.900M25.800 23.400h6.900"/><circle class="f" cx="28.500" cy="30.500" r=".8"/><circle class="f" cx="31.500" cy="30.500" r=".8"/><circle class="f" cx="28.500" cy="34.500" r=".8"/><circle class="f" cx="31.500" cy="34.500" r=".8"/>',
+  armor: '<path d="M16.500 7c2.500 3.400 12.500 3.400 15 0l7.500 4-3.200 8.500c.2 7.500-1 14.500-2.300 21.500h-19c-1.300-7-2.500-14-2.300-21.500L9 11z"/><path d="M24 9.800V41M13.300 31.500h21.400M14.500 36.200h19"/>',
+  ring: '<ellipse cx="24" cy="30.500" rx="11" ry="12"/><ellipse cx="24" cy="31" rx="7.800" ry="8.800"/><path d="M24 5.500l5.500 6.500-5.500 6.500-5.500-6.500z"/><path d="M20.500 18.500h7"/>',
+  health: '<path d="M24 41C13 32.500 7.500 26 7.500 18.500c0-6 4.100-10 8.900-10 3.600 0 6.400 2.300 7.600 5.500 1.200-3.200 4-5.500 7.600-5.500 4.800 0 8.900 4 8.900 10C40.500 26 35 32.500 24 41z"/>',
+  attack: `<g transform="rotate(45 24 24)">${SWORD}</g>`,
+  magic: '<path d="M24 4l3.500 16.500L44 24l-16.500 3.500L24 44l-3.500-16.500L4 24l16.500-3.500z"/><path d="M11.500 11.500l3.500 3.500M36.500 11.500 33 15M11.500 36.500 15 33M36.500 36.500 33 33"/>',
+  coin: '<circle cx="24" cy="24" r="16"/><path d="M24 14.500l9.500 9.500-9.500 9.500-9.500-9.500z"/>',
+  flask: '<path d="M19.500 5.500h9M21.500 6v9.500a13.500 13.500 0 1 0 5 0V6"/><path d="M12 30h24"/>',
+  plus: '<path d="M24 11v26M11 24h26"/>',
+  tri: '<path class="f" d="M24 9l17 30H7z"/>',
+  arrow: '<path d="M24 41V8M12.500 19.500 24 7.500l11.500 12"/>',
+  fire: '<path d="M24 5c0 8 10 13 10 24a10 10 0 0 1-20 0c0-5 3-7.500 4-12 3 2.500 5.500 0 6-12z"/>',
+  ice: '<path d="M24 5v38M7.500 14.500l33 19M40.500 14.500l-33 19M20 9l4 4 4-4M20 39l4-4 4 4"/>',
+  shock: '<path d="M28 4 13 27h10l-4 17 16-24H25z"/>',
+  venom: '<path d="M24 5c7 11 11 17.500 11 24.500a11 11 0 0 1-22 0C13 22.500 17 16 24 5z"/><path d="M19 30a5 5 0 0 0 5 5"/>',
+  light: '<circle cx="24" cy="24" r="7"/><path d="M24 4v7M24 37v7M4 24h7M37 24h7M10 10l5 5M33 33l5 5M38 10l-5 5M15 33l-5 5"/>',
+  dark: '<circle cx="24" cy="24" r="16"/><path d="M24 8a16 16 0 1 0 0 32 11 11 0 1 1 0-32z"/>',
+};
+const glyph = (name, cls = '') => svg(P[name] || P.weapon, cls);
+const arrow = (key) => `<svg class="g" viewBox="0 0 48 48" aria-hidden="true"><g transform="rotate(${DIR_OF[key] ?? 0} 24 24)">${P.arrow}</g></svg>`;
+const tri = (up) => `<svg class="g ar" viewBox="0 0 48 48" aria-hidden="true"><g transform="rotate(${up ? 0 : 180} 24 24)">${P.tri}</g></svg>`;
+const arrowR = () => `<svg class="g ar" style="font-size:11px" viewBox="0 0 48 48" aria-hidden="true"><path d="M6 24h34M28 12l12 12-12 12"/></svg>`;
+const coin = () => glyph('coin', 'coin');
+const sigil = (id) => { const e = C.data.ELEMENTS[id]; return e ? `<span style="color:${e.color}">${glyph(id)}</span>` : ''; };
+
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmt = (n) => Math.round(n).toLocaleString('en-US');
+const clamp01 = (v) => Math.max(0, Math.min(1, v || 0));
+const cls = (el, name, on) => { if (el && el.classList.contains(name) !== !!on) el.classList.toggle(name, !!on); };
+/** Write a value into the DOM only when it changed. */
+const put = (key, v, fn) => { if (S.last[key] !== v) { S.last[key] = v; fn(v); } };
+const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+
+// ───────────────────────────────────────────────────────────── spells
+/** [[id, level], …] | ['id', …] | [{…}] → [{ id, level, name, sub, rune, desc, kind, elem }] */
+function spellList(src) {
+  return (src || []).map((s) => { const id = Array.isArray(s) ? s[0] : typeof s === 'string' ? s : s && s.id, level = Array.isArray(s) ? s[1] || 1 : (s && s.level) || 1, d = C.data.SPELLS[id]; return d ? { id, level, ...d } : null; }).filter(Boolean);
+}
+/** What a spell comes to at a given Magic total: [label, number text]. */
+function spellWorth(sp, magic) {
+  const RU = C.data.RULES;
+  try {
+    if (sp.kind === 'heal') return [t('spell.heals'), fmt(RU.healPower(magic, sp.level))];
+    if (sp.kind === 'ward') return [t('spell.shield'), '+' + fmt(RU.wardPower(sp.level))];
+    return [t('spell.damage'), fmt(RU.spellPower(magic, sp.level))];
+  } catch { return ['', '']; }
+}
+const spellName = (sp) => `${esc(L.spell(sp).name)}<i>${ROMAN[sp.level] || sp.level}</i>`;
+/** How far the strokes drawn so far go along a rune — in its own order only (a rune drawn backwards is another rune). → { ok, n, rev } */
+function runeState(rune, strokes) {
+  const n = strokes.length; if (!n) return { ok: true, n: 0, rev: false };
+  if (rune.startsWith(strokes)) return { ok: true, n, rev: false };
+  return { ok: false, n: 0, rev: false };
+}
+const rune = (strokes, st = null) => [...strokes].map((k, i) => `<span class="${st && st.ok && (st.rev ? i >= strokes.length - st.n : i < st.n) ? 'hit' : ''}">${arrow(k)}</span>`).join('');
+
+// ───────────────────────────────────────────────────────────── pictures
+const icons = new Map();
+function ico(id) { const it = C.data.ITEM[id]; return `<span class="u-ico" data-ico="${id}">${glyph(it ? it.slot : 'weapon')}</span>`; }
+function hydrate(root) {
+  for (const n of root.querySelectorAll('[data-ico]')) {
+    const id = n.dataset.ico, have = icons.get(id);
+    if (have) { n.style.backgroundImage = `url("${have}")`; n.classList.add('img'); continue; }
+    if (have === undefined && C.icons && C.icons.get) {
+      icons.set(id, null);
+      Promise.resolve(C.icons.get(id)).then((url) => {
+        if (!url) { icons.delete(id); return; }
+        icons.set(id, url);
+        for (const m of R.querySelectorAll(`[data-ico="${id}"]`)) { m.style.backgroundImage = `url("${url}")`; m.classList.add('img'); }
+      }).catch(() => icons.delete(id));
+    }
+  }
+}
+export function refreshIcons() { icons.clear(); if (R) hydrate(R); }
+
+// ───────────────────────────────────────────────────────────── scaffold
+function build() {
+  if (!document.getElementById('ui-css')) { const l = document.createElement('link'); l.id = 'ui-css'; l.rel = 'stylesheet'; l.href = 'js/game/ui.css'; document.head.appendChild(l); }
+  R = document.getElementById('ui') || document.body.appendChild(el('<div id="ui"></div>'));
+  const LOZ = 'M24 3 45 24 24 45 3 24z';
+  const gauge = (kind, key, name) => `<div class="u-gauge ${kind}" data-g="${kind}"><svg viewBox="0 0 48 48"><defs><clipPath id="u-clip-${kind}"><rect x="0" y="45" width="48" height="48"/></clipPath></defs>
+      <path class="bg" d="${LOZ}"/><path class="fl" d="${LOZ}" clip-path="url(#u-clip-${kind})"/><path class="in" d="M24 10 38 24 24 38 10 24z"/><path class="rim" d="${LOZ}"/></svg>
+      <div class="lab"><span class="kc">${key}</span><span class="t" data-t="${name}"></span></div></div>`;
+  R.innerHTML = `
+    <div class="u-corner"><span class="u-loz"><b class="num" data-e="cLv">1</b></span><span class="sep"></span><span class="purse">${coin()}<b class="num" data-e="cGold">0</b></span><span class="sep"></span><span class="flask" data-e="cPot" data-tt="hud.draught">${glyph('flask', 'fl')}<b class="num" data-e="cPotN">0</b></span><span class="sep" data-e="cPotSep"></span><span class="blood" data-tt="hud.life"><span data-t="hud.life"></span> <b class="num" data-e="cBlood">1</b></span><span class="pts" data-e="cPts"><span data-t="hud.toSpend"></span> <b class="num"></b></span></div>
+    <div class="u-toasts" data-e="toasts"></div>
+    <div class="u-tips" data-e="tips"></div>
+    <div class="u-life" data-e="life"><div class="u-bar"><i class="fill" data-e="lFill"></i></div><span class="num hpn" data-e="lNum"></span><span class="pot" data-e="lPot"><span class="kc">H</span><em data-t="hud.draught"></em></span></div>
+    <div class="u-duel" data-e="duel">
+      <div class="u-hurt" data-e="hurt"></div>
+      <div class="u-plate self" data-e="self">
+        <div class="who"><span class="u-loz big"><b class="num" data-e="sLv">1</b></span><div class="t"><div class="nm" data-t="hud.pilgrim"></div><div class="sc" data-t="hud.pilgrim.sub"></div></div></div>
+        <div class="u-bar"><i class="ghost" data-e="hGhost"></i><i class="fill" data-e="hFill"></i></div>
+        <div class="under">${gauge('wrath', 'Q', 'hud.wrath')}<span class="num hpn" data-e="hNum"></span></div></div>
+      <div class="u-plate foe" data-e="foe">
+        <div class="who"><span class="u-loz big"><b class="num" data-e="fLv">1</b></span><div class="t"><div class="nm" data-e="fName"></div><div class="sc" data-e="fSub"></div></div></div>
+        <div class="u-bar"><i class="ghost" data-e="fGhost"></i><i class="fill" data-e="fFill"></i></div>
+        <div class="under">${gauge('mana', 'O', 'hud.magic')}</div></div>
+      <div class="u-float" data-e="float"></div>
+      <div class="u-cast" data-e="cast"></div>
+      <div class="u-shield" data-e="shield"><svg class="sh" viewBox="0 0 48 48"><defs><clipPath id="u-clip-sh"><rect x="0" y="7" width="48" height="48"/></clipPath></defs>
+          <path class="bg" d="${HEATER}"/><path class="fl" d="${HEATER}" clip-path="url(#u-clip-sh)"/><path class="eng" d="M9.5 15.500h29M24 15.500v27"/><path class="rim" d="${HEATER}"/><path class="crack" d="${CRACK}"/></svg>
+        <div class="n num" data-e="shNum"></div></div>
+    </div>
+    <div class="u-legend" data-e="legend">
+      <div class="u-move"><span class="r"><span class="kc">W</span><span class="kc">A</span><span class="kc">S</span><span class="kc">D</span><em data-t="hud.move"></em></span><span class="r"><span class="kc zh" data-k="Space" data-t="hud.space"></span><em data-e="spaceLab"></em></span></div>
+      <div class="u-block"><span class="kc" data-k="U">U</span><em data-t="hud.shield"></em></div>
+      <div class="u-keys"><div class="dia"><span class="kc" data-k="I">I</span><span class="kc" data-k="J">J</span><span class="mid">${glyph('attack')}</span><span class="kc" data-k="L">L</span><span class="kc" data-k="K">K</span></div><span class="cap" data-t="hud.swing"></span></div>
+    </div>
+    <div class="u-prompt" data-e="prompt"></div>
+    <div class="u-menu" data-e="menu"></div>
+    <div class="u-result" data-e="result"></div>
+    <div class="u-fallen" data-e="fallen"></div>
+    <div class="u-blood" data-e="bloodCard"></div>
+    <div class="u-sys" data-e="sys"></div>`;
+  for (const n of R.querySelectorAll('[data-e]')) E[n.dataset.e] = n;
+  E.corner = R.querySelector('.u-corner'); E.cPtsN = E.cPts.querySelector('b');
+  for (const n of R.querySelectorAll('.u-legend [data-k]')) E['k' + n.dataset.k] = n;
+  for (const n of R.querySelectorAll('.u-gauge')) { E['g' + n.dataset.g] = n; E['gr' + n.dataset.g] = n.querySelector('clipPath rect'); }
+  E.shRect = E.shield.querySelector('clipPath rect');
+  E.hint = document.getElementById('hint');
+  relabel();
+}
+/** Write the scaffold's fixed texts in the current language, and forget what the HUD last wrote so that it writes it afresh. */
+function relabel() {
+  if (!R) return; R.dataset.lang = L.lang; R.dataset.script = L.script;
+  for (const n of R.querySelectorAll('[data-t]')) n.textContent = t(n.dataset.t);
+  for (const n of R.querySelectorAll('[data-tt]')) n.title = t(n.dataset.tt);
+  S.last = {};
+}
+/** The language has been changed: everything on the screen is said again. */
+function relang() { relabel(); if (Y.open) renderSys(); if (M.open) renderMenu(); }
+// A key cap is told, as it appears, which button of a controller does what its key does there (gamepad.js padCap: in play,
+// in the pack, in the system menu, on a result screen); while a controller is the thing in use (#ui[data-input="pad"]),
+// ui.css shows that button in the key's place. Nothing of this runs before a controller has been picked up.
+const capPlace = (n) => (n.closest('.klist') ? 'game' : n.closest('.u-menu') ? 'pack' : n.closest('.u-sys') ? 'sys' : n.closest('.u-result, .u-fallen') ? 'result' : 'game');
+function keycaps(root) {
+  for (const n of root.classList.contains('kc') ? [root] : root.querySelectorAll('.kc')) {
+    const c = padCap(n.dataset.k || n.textContent, capPlace(n)); if (!c) continue;
+    n.dataset.pad = c.label; n.dataset.pb = c.shape; if (c.dir) n.dataset.pd = c.dir;
+  }
+}
+let capsKind = null, capsWatch = null;
+/** The device in use has changed (bus 'input'), or the kind of controller. */
+function padMode() {
+  if (!R || !pad.seen) return;
+  if (!capsWatch) { capsWatch = new MutationObserver((rs) => { for (const r of rs) for (const n of r.addedNodes) if (n.nodeType === 1) keycaps(n); }); capsWatch.observe(R, { childList: true, subtree: true }); }
+  if (capsKind !== pad.kind) { capsKind = pad.kind; keycaps(R); }      // (a cap names the button as that kind of controller prints it)
+  R.dataset.input = pad.active ? 'pad' : 'keys';
+}
+
+// ───────────────────────────────────────────────────────────── floating words, numbers, notices
+/** One short heavy word for what just happened; a new word takes the place of the one before. */
+function word(text, kind = '') {
+  if (S.mute || !text) return;
+  E.float.querySelectorAll('.w').forEach((o) => o.remove());
+  const n = el(`<span class="w ${kind}">${esc(String(text).replace(/\s*·\s*/g, '·'))}</span>`);
+  n.addEventListener('animationend', (e) => { if (e.target === n) n.remove(); }); E.float.appendChild(n);
+}
+/** A number over the foe (or by the pilgrim's life when it is the pilgrim who bleeds). o: { elem, crit, big, weak, hurt } */
+function number(amount, o = {}) {
+  if (S.mute) return;
+  const e = o.elem && C.data.ELEMENTS[o.elem];
+  const n = el(`<span class="n num ${o.big ? 'big' : o.crit ? 'crit' : ''} ${o.weak ? 'weak' : ''} ${o.hurt ? 'hurt' : ''}">${o.hurt ? '−' : ''}${fmt(amount)}</span>`);
+  if (!o.hurt) { const k = S.slot = (S.slot + 1) % NUM_AT.length, at = o.big ? [0, -18] : NUM_AT[k]; n.style.setProperty('--dx', `${at[0] + (o.big ? 0 : Math.round((Math.random() - 0.5) * 16))}px`); n.style.setProperty('--dy', `${at[1]}px`); }   // successive numbers take different places
+  if (e && !o.big && !o.crit) n.style.color = e.color;
+  n.addEventListener('animationend', (ev) => { if (ev.target === n) n.remove(); }); E.float.appendChild(n);
+  while (E.float.querySelectorAll('.n').length > 6) E.float.querySelector('.n').remove();
+}
+/** A notice. Walking, it sits under the corner mark; in a fight it sits low on the left, clear of the foe, the word and the numbers. */
+function toast(text, sub = '') {
+  const low = C.hud.mode === 'duel', box = low ? E.tips : E.toasts;
+  const n = el(`<div class="u-toast"><b>${esc(text)}</b>${sub ? `<em>${esc(sub)}</em>` : ''}</div>`);
+  n.addEventListener('animationend', () => n.remove()); box.appendChild(n);
+  while (box.children.length > 3) box.firstElementChild.remove();
+}
+function light(key, ms = 190) { const n = E['k' + key]; if (!n) return; n.classList.add('lit'); clearTimeout(S.lit[key]); S.lit[key] = setTimeout(() => n.classList.remove('lit'), ms); }
+const again = (n, c) => { n.classList.remove(c); void n.offsetWidth; n.classList.add(c); };
+/** The red at the edge of the view when the pilgrim is wounded: 'soft' (what got through a block), 'hard' (guard broken), or plain. */
+function flashHurt(how = '') { if (S.mute) return; cls(E.hurt, 'soft', how === 'soft'); cls(E.hurt, 'hard', how === 'hard'); again(E.hurt, 'go'); again(E.self, 'struck'); }
+
+function bind() {
+  const { bus, game, data } = C;
+  bus.on('swing', (e) => { const d = String(e.dir || ''); light(KEY_OF[d.toLowerCase()] || KEY_OF[d.toUpperCase()] || ''); });
+  bus.on('engage', () => { E.float.innerHTML = ''; });
+  // one word each, nothing explained: the foe's own motion is the tell
+  bus.on('parry', (e) => (e.grade === 'great' || e.perfect ? word(t('word.great'), 'gold strong') : word(t('word.parry'), 'gold')));
+  bus.on('block', (e) => (e.broken ? word(t('word.shieldBreak'), 'warn strong') : word(t('word.block'), 'steel')));
+  bus.on('dodge', () => word(t('word.dodge'), ''));
+  bus.on('break', () => { if (T - S.wrathAt > 1.2) word(t('word.break'), 'gold big'); });   // (the strike of wrath opens the guard too: its own word stands for both)
+  bus.on('super', () => { S.wrathAt = T; word(t('word.wrath'), 'gold big'); });
+  bus.on('deny', () => { if (E.gwrath) again(E.gwrath, 'deny'); });                 // Q before its measure is full: the gauge shakes its head
+  bus.on('wrath-ready', () => { if (E.gwrath) again(E.gwrath, 'ready'); });
+  bus.on('cast', (e) => { const sp = spellList([e.spell])[0] || (e.name ? e : null); if (sp) word(sp.id ? L.spell(sp).name : L.bridge(sp.name), 'gold'); });
+  bus.on('hit', (e) => { number(e.amount || 0, { elem: e.elem, crit: !!e.crit, big: !!e.combo }); if (e.combo && e.combo.name) word(L.combo(e.combo), 'gold strong'); });   // a pattern's last blow is named
+  bus.on('scratch', (e) => number(e.amount || 0, { weak: true }));
+  bus.on('hurt', (e) => { number(e.amount || 0, { hurt: true }); flashHurt(e.blocked ? 'soft' : e.guardBroken ? 'hard' : ''); });
+  bus.on('perk', (e) => word(e && e.en ? L.said(e) : L.perkName(e), 'gold strong'));                       // something worn has done what it does (said in one word, like everything else)
+  bus.on('icons-ready', () => refreshIcons());
+  bus.on('input', () => padMode());                                                        // a controller taken up or put down: the key caps follow
+  bus.on('toast', (e) => toast(L.bridge(e.text), L.bridge(e.sub)));                        // (the fight and the treasure still compose their notices in Chinese: lang.js knows them by it)
+  bus.on('victory', (e) => showVictory(e));
+  bus.on('defeat', (e) => showFallen(e));
+  bus.on('blood', (e) => { S.pending.length = 0; showBlood(e); });
+  game.on('mastery', (id) => S.pending.push({ t: T, text: t('toast.mastered', { name: data.ITEM[id] ? L.item(data.ITEM[id]).name : id }), sub: t('toast.points', { n: data.RULES.pointsPerMastery }) }));
+  game.on('level', (lv) => S.pending.push({ t: T, text: t('toast.level', { n: lv }), sub: t('toast.points', { n: data.RULES.pointsPerLevel }) }));
+  game.on('change', () => { dirty = true; });
+  L.on(() => relang());
+
+  // keys: taken in the capture phase so that an open pack or result screen keeps them from the walk.
+  // Browser shortcuts (anything with ⌘ / Ctrl / Alt) are left alone, and only the keys we use are kept from the page.
+  const OURS = /^(Tab|Escape|Enter|NumpadEnter|Space|Backspace|Delete|Arrow(Up|Down|Left|Right))$/;
+  addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (S.result || S.fallen) {
+      if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') { e.preventDefault(); if (!e.repeat) dismiss(); } else if (e.code === 'KeyR' && S.fallen && !e.repeat) dismiss(true); else if (e.code === 'Tab') e.preventDefault();
+      e.stopImmediatePropagation(); return;
+    }
+    if (Y.open) { if (OURS.test(e.code)) e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat || /Arrow|Key[WASD]/.test(e.code)) sysKey(e.code); return; }
+    if (M.open) { if (OURS.test(e.code)) e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat || /Arrow|Key[WASD]/.test(e.code)) menuKey(e.code); return; }
+    if (e.code === 'Escape' && !e.repeat && C.canSys && C.canSys()) { e.preventDefault(); e.stopImmediatePropagation(); openSys(); return; }
+    if (e.code === 'Tab') { e.preventDefault(); if (C.canOpenMenu()) { e.stopImmediatePropagation(); openMenu(); } return; }
+    if (C.hud.mode === 'duel' || C.hud.mode === 'explore') { if (e.code === 'KeyU') light('U', 260); else if (e.code === 'Space') light('Space', 260); }
+  }, true);
+  addEventListener('keyup', (e) => { if (Y.open || M.open || S.result || S.fallen) e.stopImmediatePropagation(); }, true);
+  // the pointer let go while walking or fighting (Esc does that before the page ever sees the key; so does leaving the window): the game waits
+  document.addEventListener('pointerlockchange', () => {
+    if (document.pointerLockElement) { Y.locked = true; return; }
+    const was = Y.locked; Y.locked = false;
+    if (was && !Y.open && !M.open && !S.result && !S.fallen && C.canSys && C.canSys() && (C.hud.mode === 'explore' || C.hud.mode === 'duel')) openSys();
+  });
+  E.sys.addEventListener('click', (e) => {
+    const at = (sel) => e.target.closest(sel); let n;
+    if ((n = at('[data-sys]'))) { Y.i = +n.dataset.sys; sysAct(); }
+    else if ((n = at('[data-adj]'))) { Y.j = +n.closest('[data-set]').dataset.set; sysAdjust(+n.dataset.adj); }
+    else if ((n = at('[data-opt]'))) { Y.j = +n.closest('[data-set]').dataset.set; const d = SETTINGS[Y.j], v = d.opts[+n.dataset.opt][0]; if (d.k === 'lang') L.choose(v); else C.settings.set(d.k, v); renderSys(); }
+    else if ((n = at('[data-bar]'))) { Y.j = +n.closest('[data-set]').dataset.set; const d = SETTINGS[Y.j], r = n.getBoundingClientRect(), f = clamp01((e.clientX - r.left) / Math.max(1, r.width)); C.settings.set(d.k, +(Math.round((d.min + f * (d.max - d.min)) / d.step) * d.step).toFixed(3)); renderSys(); }
+    else if ((n = at('[data-set]'))) { Y.j = +n.dataset.set; if (SETTINGS[Y.j].act) sysAdjust(1); else renderSys(); }
+    else if (at('[data-back]')) { if (Y.page === 'main') closeSys(true); else { Y.page = 'main'; renderSys(); } }
+  });
+
+  E.menu.addEventListener('click', (e) => {
+    const at = (sel) => e.target.closest(sel);
+    let n;
+    if ((n = at('[data-tab]'))) setLeaf(n.dataset.tab);
+    else if ((n = at('[data-slot]'))) setSlot(+n.dataset.slot);
+    else if ((n = at('[data-act]'))) (n.dataset.act === 'sell' ? sell() : act());
+    else if ((n = at('[data-row]'))) { M.sel[M.leaf][M.slot] = +n.dataset.row; renderMenu(); }
+    else if ((n = at('[data-plus]'))) { M.stat = +n.dataset.plus; act(); }
+    else if (at('[data-respec]')) respec();
+    else if ((n = at('[data-stat]'))) { M.stat = +n.dataset.stat; renderMenu(); }
+    else if ((n = at('[data-road]'))) { const i = +n.dataset.road; if (i !== M.road) { M.road = i; M.arm = null; renderMenu(); } else roadAct(); }
+    else if (at('.close')) closeMenu();
+  });
+  E.menu.addEventListener('dblclick', (e) => { if (e.target.closest('[data-row]')) act(); });
+  E.result.addEventListener('click', () => dismiss()); E.fallen.addEventListener('click', (e) => dismiss(!!(e.target.closest && e.target.closest('[data-again]'))));
+}
+
+// ───────────────────────────────────────────────────────────── every frame: mirror `hud`
+function bar(key, frac, dt, fill, ghost, reset) {
+  const st = S.bars[key] || (S.bars[key] = { v: frac, g: frac, hold: 0 });
+  if (reset) { st.v = st.g = frac; st.hold = 0; }
+  if (frac < st.v - 1e-4) st.hold = 0.42;
+  st.v = frac;
+  if (st.g > st.v) { st.hold -= dt; if (st.hold <= 0) st.g = Math.max(st.v, st.g - dt * 0.75); } else st.g = st.v;
+  put(key + 'f', Math.round(st.v * 1000), (v) => { fill.style.width = v / 10 + '%'; });
+  if (ghost) put(key + 'g', Math.round(st.g * 1000), (v) => { ghost.style.width = v / 10 + '%'; });
+}
+function syncHud(dt) {
+  const H = C.hud, g = C.game, over = M.open || S.result || S.fallen, duel = H.mode === 'duel' && !S.fallen && !S.result;
+  cls(E.duel, 'on', duel); cls(R, 'duel', duel);
+  // walking about
+  const walk = !over && H.mode === 'explore' && (TEST ? true : C.canOpenMenu());
+  cls(E.corner, 'on', walk);
+  put('cLv', g.level, (v) => { E.cLv.textContent = v; });
+  put('cGold', g.gold, (v) => { E.cGold.textContent = fmt(v); });
+  put('cBlood', g.blood || 1, (v) => { if (E.cBlood) E.cBlood.textContent = v; });
+  put('cPts', g.points, (v) => { cls(E.cPts, 'on', v > 0); E.cPtsN.textContent = v; });
+  // what the pilgrim carries against the road: draughts; and, while walking wounded, their life (whole, it is not shown)
+  const pots = H.potions ?? g.potions ?? 0, me = H.player, hurt = walk && me && me.hpMax > 0 && me.hp < me.hpMax - 0.5;
+  put('cPot', pots, (v) => { cls(E.cPot, 'on', v > 0); cls(E.cPotSep, 'on', v > 0); E.cPotN.textContent = v; });
+  cls(E.life, 'on', !!hurt);
+  if (hurt) {
+    const f = clamp01(me.hp / me.hpMax);
+    put('lFill', Math.round(f * 500), (q) => { E.lFill.style.width = (q / 5).toFixed(1) + '%'; }); put('lNum', `${Math.ceil(me.hp)}/${me.hpMax}`, () => { E.lNum.innerHTML = `${fmt(Math.max(0, Math.ceil(me.hp)))}<s> / ${fmt(me.hpMax)}</s>`; });
+    cls(E.lPot, 'on', pots > 0); cls(E.life, 'low', f < 0.3);
+  }
+  const pr = !over && H.prompt ? `${H.prompt.key || ''}|${H.prompt.text || ''}` : '';
+  put('prompt', pr, (v) => { cls(E.prompt, 'on', !!v); if (v) E.prompt.innerHTML = `${H.prompt.key ? `<span class="kc">${esc(H.prompt.key)}</span>` : ''}<span>${esc(L.said(H.prompt))}</span>`; });
+  // queued notices: shown after a beat, unless a result screen (which lists them itself) has opened meanwhile
+  if (S.pending.length && (S.result || S.fallen)) S.pending.length = 0;
+  while (S.pending.length && T - S.pending[0].t > 0.5) { const p = S.pending.shift(); toast(p.text, p.sub); }
+  // the legend of the keys: there while walking, and for the first seconds of a fight; then the view is left clean
+  const foe = (H.enemy && H.enemy.name) || null, fresh = duel && (S.lastMode !== 'duel' || (foe && foe !== S.lastEnemy));   // (a fallen foe leaves `hud.enemy` empty: that is not a new fight)
+  if (fresh) S.duelAt = T;
+  const into = TEST && TEST.mock ? (TEST.frozen ? TEST.at : TEST.t) : T - S.duelAt;
+  cls(E.legend, 'on', !(C.settings && C.settings.get('legend') === false) && ((walk && !(E.hint && E.hint.classList.contains('show'))) || (duel && into < LEGEND_FOR)));   // (the page's own walking hint goes first)
+  put('space', duel ? t('hud.dodge') : t('hud.leap'), (v) => { E.spaceLab.textContent = v; });                                  // the same key leaps on a walk and slips a blow in a fight
+  S.lastMode = H.mode; if (foe || !duel) S.lastEnemy = foe;
+  if (!duel) return;
+
+  const en = H.enemy, pl = H.player, cast = pl.casting;
+  // the foe, top-right: its name, its level, its life
+  if (en) {
+    const fo = L.foe(en); put('fName', fo.name, (v) => { E.fName.textContent = v || ''; }); put('fSub', fo.sub, (v) => { E.fSub.textContent = v || ''; }); put('fLv', en.level, (v) => { E.fLv.textContent = v ?? ''; });
+    bar('foe', clamp01(en.hp / (en.hpMax || 1)), dt, E.fFill, E.fGhost, fresh);
+  }
+  // the pilgrim, top-left
+  put('sLv', g.level, (v) => { E.sLv.textContent = v; });
+  const hf = clamp01(pl.hp / (pl.hpMax || 1));
+  bar('hp', hf, dt, E.hFill, E.hGhost, fresh);
+  put('hNum', `${Math.ceil(pl.hp)}/${pl.hpMax}`, () => { E.hNum.innerHTML = `${fmt(Math.max(0, Math.ceil(pl.hp)))}<s> / ${fmt(pl.hpMax)}</s>`; });
+  cls(E.self, 'low', hf > 0 && hf < 0.3);
+  for (const [k, v] of [['wrath', pl.super], ['mana', pl.magic]]) {
+    const f = clamp01(v);
+    put('g' + k, Math.round(f * 200), (q) => { E['gr' + k].setAttribute('y', (45 - 42 * q / 200).toFixed(2)); cls(E['g' + k], 'full', q >= 200); });
+  }
+  // the shield, bottom-centre
+  const sf = pl.shieldBroken ? 0 : clamp01(pl.shield / (pl.shieldMax || 1));
+  put('shF', Math.round(sf * 200), (q) => { E.shRect.setAttribute('y', (43 - 36 * q / 200).toFixed(2)); });
+  put('shNum', `${pl.shieldBroken ? 'x' : Math.ceil(pl.shield)}/${pl.shieldMax}`, () => { E.shNum.innerHTML = pl.shieldBroken ? t('hud.shieldBroken') : `${fmt(Math.max(0, Math.ceil(pl.shield)))}<s> / ${fmt(pl.shieldMax)}</s>`; });
+  cls(E.shield, 'broken', pl.shieldBroken); cls(E.shield, 'up', !!pl.blocking && !pl.shieldBroken);
+  // casting: the runes the ring carries, and the strokes drawn so far
+  cls(E.cast, 'on', !!cast);
+  if (cast) put('cast', `${cast.strokes || ''}|${JSON.stringify(cast.spells || '')}`, () => {
+    const strokes = cast.strokes || '', list = spellList(cast.spells && cast.spells.length ? cast.spells : g.spells);
+    E.cast.innerHTML = list.map((s) => { const st = runeState(s.rune, strokes); return `<div class="sp ${st.ok ? '' : 'off'}"><b>${spellName(s)}</b><span class="rune">${rune(s.rune, st)}</span></div>`; }).join('');
+  });
+}
+
+// ───────────────────────────────────────────────────────────── the pack
+function openMenu(leaf) { if (M.open || Y.open) return; M.open = true; if (leaf) M.leaf = leaf; focusWorn(); C.onMenu(true); renderMenu(); cls(E.menu, 'on', true); }
+function closeMenu() { if (!M.open) return; M.open = false; cls(E.menu, 'on', false); C.onMenu(false); }
+function setLeaf(l) { if (M.leaf !== l) { M.leaf = l; M.arm = null; focusWorn(); renderMenu(); } }
+function setSlot(i) { M.slot = (i + 5) % 5; focusWorn(); renderMenu(); }
+/** On the gear leaf a slot opens on the piece worn in it: the pack, the leaf or a slot chosen, the list lands on what is worn. */
+function focusWorn() { if (M.leaf !== 'gear') return; const i = rows().findIndex((r) => r.equipped); if (i >= 0) M.sel.gear[M.slot] = i; }
+function rows() { const all = C.game.list(C.data.SLOTS[M.slot]); return M.leaf === 'gear' ? all.filter((r) => r.owned) : all; }
+function current() { const r = rows(), i = Math.max(0, Math.min(r.length - 1, M.sel[M.leaf][M.slot])); M.sel[M.leaf][M.slot] = i; return r[i] || null; }
+function note(text) { const n = E.menu.querySelector('.u-note'); if (!n) return; n.textContent = text; n.classList.remove('go'); void n.offsetWidth; n.classList.add('go'); }
+function menuKey(k) {
+  const stats = M.leaf === 'stats', road = M.leaf === 'road';
+  if (k === 'Tab' || k === 'Escape') return closeMenu();
+  if (k === 'KeyQ' || k === 'KeyE') { const i = LEAVES.findIndex((l) => l[0] === M.leaf); return setLeaf(LEAVES[(i + (k === 'KeyE' ? 1 : LEAVES.length - 1)) % LEAVES.length][0]); }
+  if (/^(Digit|Numpad)[1-5]$/.test(k)) { const i = +k.slice(-1) - 1; if (road) return; if (stats) { if (i < 4) { M.stat = i; renderMenu(); } } else setSlot(i); return; }
+  const dy = k === 'ArrowUp' || k === 'KeyW' ? -1 : k === 'ArrowDown' || k === 'KeyS' ? 1 : 0, dx = k === 'ArrowLeft' || k === 'KeyA' ? -1 : k === 'ArrowRight' || k === 'KeyD' ? 1 : 0;
+  if (dy) { if (road) { M.road = (M.road + dy + ROAD_ACTS.length) % ROAD_ACTS.length; M.arm = null; } else if (stats) M.stat = (M.stat + dy + 4) % 4; else { const n = rows().length; if (n) M.sel[M.leaf][M.slot] = (M.sel[M.leaf][M.slot] + dy + n) % n; } return renderMenu(); }
+  if (dx) { if (road) return; if (stats) { if (dx > 0) act(); } else setSlot(M.slot + dx); return; }
+  if (k === 'Enter' || k === 'NumpadEnter' || k === 'Space') return act();
+  if (k === 'KeyX' || k === 'Backspace' || k === 'Delete') return sell();
+}
+/** What Enter does to an item right now: { kind: 'buy' | 'equip' | 'worn', ok, why } */
+function verdict(r) {
+  if (!r) return { kind: 'none', ok: false };
+  if (!r.owned) { const c = C.game.canBuy(r.item.id); return { kind: 'buy', ok: c.ok, why: c.why }; }
+  if (r.equipped) return { kind: 'worn', ok: false };
+  return { kind: 'equip', ok: true };
+}
+function act() {
+  const g = C.game;
+  if (M.leaf === 'road') return roadAct();
+  if (M.leaf === 'stats') { const s = C.data.STATS[M.stat], r = g.allocate(s); renderMenu(); dirty = false; note(r.ok ? t('note.stat', { name: L.stat(s) }) : L.sentence(L.bridge(r.why))); return; }
+  const r = current(), v = verdict(r); if (!r) return;
+  let msg = '';
+  const nm = L.item(r.item).name;
+  if (v.kind === 'buy') { const q = g.buy(r.item.id); msg = q.ok ? t('note.bought', { name: nm }) : L.sentence(L.bridge(q.why)); } else if (v.kind === 'equip') { g.equip(r.item.id); msg = t('note.equipped', { name: nm }); } else if (v.kind === 'worn') msg = t('note.worn');
+  renderMenu(); dirty = false; note(msg);   // (the profile's own change event would redraw once more and drop the note)
+}
+function sell() {
+  if (M.leaf === 'stats' || M.leaf === 'road') return;
+  const r = current(); if (!r || !r.owned) return;
+  const c = C.game.canSell(r.item.id); if (!c.ok) { note(L.sentence(L.bridge(c.why))); return; }
+  const price = C.game.sellPrice(r.item.id); C.game.sell(r.item.id); renderMenu(); dirty = false; note(t('note.sold', { name: L.item(r.item).name, n: fmt(price) }));
+}
+
+function renderMenu() {
+  if (!M.open) return;
+  const g = C.game, keep = E.menu.querySelector('.u-list') ? E.menu.querySelector('.u-list').scrollTop : 0, stats = M.leaf === 'stats', road = M.leaf === 'road';
+  const tabs = LEAVES.map(([id, key]) => `<span class="tab ${M.leaf === id ? 'on' : ''}" data-tab="${id}">${t(key)}${id === 'stats' && g.points > 0 ? '<i class="dot"></i>' : ''}</span>`).join('');
+  const k = (key, text) => `<span><span class="kc">${key}</span>${text}</span>`;
+  const foot = road ? k('W', '') + k('S', t('foot.choose')) + k('Enter', t('foot.confirm')) + k('Q', '') + k('E', t('foot.page')) : stats ? k('W', '') + k('S', t('foot.choose')) + k('Enter', t('foot.point')) + k('Q', '') + k('E', t('foot.page')) : k('W', '') + k('S', t('foot.choose')) + k('A', '') + k('D', t('foot.slot')) + k('Enter', t('foot.confirm')) + k('X', t('foot.sell')) + k('Q', '') + k('E', t('foot.page'));
+  E.menu.innerHTML = `<div class="u-sheet">
+    <div class="u-head"><div class="ttl"><b>${t('pack.title')}</b><span class="sc">${t('pack.title.sub')}</span></div>
+      <div class="u-tabs"><span class="kc">Q</span>${tabs}<span class="kc">E</span></div>
+      <div class="purse"><span class="u-loz"><b class="num">${g.level}</b></span><span class="sep"></span>${coin()}<b class="num">${fmt(g.gold)}</b></div></div>
+    ${road ? roadBody() : stats ? statsBody() : gearBody()}
+    <div class="u-foot"><div class="ks">${foot}</div><div class="close"><span class="kc">Tab</span>${t('foot.close')}</div></div>
+    <div class="u-note"></div></div>`;
+  hydrate(E.menu);
+  const list = E.menu.querySelector('.u-list'); if (list) { list.scrollTop = keep; const on = list.querySelector('.u-row.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest' }); }
+  { const ra = E.menu.querySelector('.u-attr.ract.on'); if (ra && ra.scrollIntoView) ra.scrollIntoView({ block: 'nearest' }); }      // (the road's acts: the chosen one in view on a short window)
+}
+function gearBody() {
+  const g = C.game, D = C.data, list = rows(), cur = current(), slot = D.SLOTS[M.slot];
+  const slots = D.SLOTS.map((s, i) => { const it = g.equipped(s); return `<div class="u-slot ${i === M.slot ? 'on' : ''}" data-slot="${i}">${glyph(s)}<div><div class="sl">${L.slot(s)}</div><div class="it">${it ? esc(L.item(it).name) : '—'}</div></div><span class="n num">${i + 1}</span></div>`; }).join('');
+  const body = list.length ? list.map((r, i) => {
+    const it = r.item, li = L.item(it), st = r.equipped ? `<span class="worn">${t('pack.worn')}</span>` : '';
+    const right = r.owned ? `${st}${r.mastered ? `<span class="mast">${t('pack.mastered')}</span>` : ''}` : `<span class="price num ${r.affordable ? '' : 'no'}">${coin()}${fmt(it.price)}</span>`;
+    return `<div class="u-row ${i === M.sel[M.leaf][M.slot] ? 'on' : ''} ${r.equipped ? 'worn' : ''} ${!r.owned && !r.affordable ? 'lack' : ''}" data-row="${i}">${ico(it.id)}
+      <div><div class="nm">${esc(li.name)}${it.perk ? `<i class="pk" title="${esc(t('pack.perkMark'))}"></i>` : ''}</div><div class="sc">${esc(li.sub)}</div>${r.owned && !r.mastered ? `<div class="xp"><i style="width:${(r.frac * 100).toFixed(1)}%"></i></div>` : ''}</div><div class="st">${right}</div></div>`;
+  }).join('') : `<div class="none">${t('pack.empty')}</div>`;
+  const all = g.list(slot), cap = `<div class="u-cap"><span>${M.leaf === 'shop' ? t('pack.cap.shop') : t('pack.cap.own')} · ${L.slotMany(slot)}</span><span class="sc">${t('slots.' + slot)}</span><span class="cnt"><b class="num">${all.filter((r) => r.owned).length}</b> / <b class="num">${all.length}</b></span></div>`;
+  return `<div class="u-body"><div class="u-slots">${slots}</div><div class="u-mid2">${cap}<div class="u-list">${body}</div></div><div class="u-detail">${cur ? detail(cur) : ''}</div></div>`;
+}
+function detail(r) {
+  const g = C.game, D = C.data, it = r.item, li = L.item(it), worn = g.equipped(it.slot), v = verdict(r);
+  // attributes are counted in points: what the item adds, and what the total (own + gear) would become
+  const stats = D.STATS.filter((s) => (it.bonus && it.bonus[s]) || (worn && worn.bonus && worn.bonus[s]));
+  let lines = stats.map((s) => {
+    const b = (it.bonus && it.bonus[s]) || 0, now = g.total(s), w = g.totalWith(s, it.id), d = w - now;
+    const cmp = d === 0 ? `<i>${t('detail.total')}</i><b class="num">${fmt(now)}</b>` : `<i>${t('detail.total')}</i><b class="num">${fmt(now)}</b>${arrowR()}<b class="num ${d > 0 ? 'up' : 'dn'}">${fmt(w)}</b><span class="dl ${d > 0 ? 'up' : 'dn'}">${tri(d > 0)}<b class="num">${fmt(Math.abs(d))}</b></span>`;
+    return `<span class="k">${glyph(s)}${L.stat(s)}</span><span class="v num">${b ? '+' + fmt(b) : '—'}</span><span class="d">${cmp}</span>`;
+  }).join('');
+  if (it.elem) { const e = D.ELEMENTS[it.elem.type] || { name: it.elem.type, color: '#d8c597' }; lines += `<span class="k">${sigil(it.elem.type)}${t('detail.enchant')}</span><span class="el"><b class="num">+${fmt(it.elem.power)}</b><span style="color:${e.color}">${L.element(it.elem.type)}</span><i>${t('detail.enchant.note')}</i></span>`; }
+  if (it.perk && it.perk.text) lines += `<span class="k perk">${glyph('magic')}${t('detail.perk')}</span><span class="el perk"><i>${esc(li.perk)}</i></span>`;
+  { const ks = keywords(it); if (ks.length) lines += `<span class="k perk"></span><span class="el perk kw">${ks.map((k) => `<i>${esc(t('kw.' + k))}</i>`).join('')}</span>`; }      // (the rules its effect is written in: one line each)
+  if (it.ward) { const id = it.ward.type || it.ward, e = D.ELEMENTS[id] || { name: id, color: '#d8c597' }; lines += `<span class="k">${sigil(id)}${t('detail.ward')}</span><span class="el"><span style="color:${e.color}">${L.element(id)}</span><i>${t('detail.ward.note')}</i></span>`; }
+  const magicW = g.totalWith('magic', it.id);
+  const spells = it.spells ? `<div class="u-rule"></div><div class="u-spells">${spellList(it.spells).map((s) => { const [lab, val] = spellWorth(s, magicW); return `<div class="u-spell"><b>${spellName(s)}</b><span class="rune">${rune(s.rune)}</span><span class="ds">${esc(L.spell(s).desc)}</span><span class="wo">${lab}<b class="num">${val}</b></span></div>`; }).join('')}</div>` : '';
+  const xp = r.mastered ? '' : r.owned ? `<div class="u-xp"><span>${t('detail.mastery')}</span><div class="u-bar thin gold plain"><i class="fill" style="width:${(r.frac * 100).toFixed(1)}%"></i></div><span class="num">${fmt(r.xp)} / ${fmt(it.xp)}</span></div>`
+    : `<div class="u-xp"><span>${t('detail.toMaster')}</span><span></span><span class="num">${fmt(it.xp)}</span></div>`;
+  const seal = r.mastered ? `<span class="u-seal seal">${t('pack.mastered')}</span>` : r.equipped ? `<span class="u-seal worn seal">${t('pack.worn')}</span>` : '';
+  const kc = '<span class="kc">Enter</span>';
+  let acts = v.kind === 'buy' ? `<span class="u-btn ${v.ok ? '' : 'off'}" data-act="go">${kc}${t('detail.buy')}</span>${v.ok ? '' : `<span class="why">${esc(L.sentence(L.bridge(v.why)))}</span>`}<span class="cost">${t('detail.price')}${coin()}<span class="num">${fmt(it.price)}</span></span>`
+    : v.kind === 'equip' ? `<span class="u-btn" data-act="go">${kc}${t('detail.equip')}</span>` : `<span class="u-btn off" data-act="go">${kc}${t('detail.isWorn')}</span>`;
+  let fine = '';
+  if (r.owned && it.price > 0) {
+    const can = g.canSell(it.id);
+    if (can.ok) acts += `<span class="u-btn second" data-act="sell"><span class="kc">X</span>${t('detail.sell')}</span><span class="cost">${t('detail.sellsFor')}${coin()}<span class="num">${fmt(g.sellPrice(it.id))}</span></span>`;
+    fine = `<div class="u-fine">${r.mastered ? t('detail.fine.mastered') : t('detail.fine.unmastered')}${can.ok ? '' : (L.lang === 'zh' ? '' : ' ') + t('detail.fine.but', { n: fmt(g.sellPrice(it.id)), why: esc(L.bridge(can.why)) })}</div>`;
+  }
+  const pips = Array.from({ length: 6 }, (_, i) => `<i class="${i <= (it.tier || 0) ? 'on' : ''}"></i>`).join('');
+  return `<div class="u-pic"><span class="c"></span><svg class="cart" viewBox="0 0 200 200" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path d="M100 6 194 100 100 194 6 100z"/><path d="M100 22 178 100 100 178 22 100z"/><path d="M100 0v12M100 188v12M0 100h12M188 100h12"/></svg>${ico(it.id)}<div class="pips">${pips}</div>${seal}</div>
+    <h3>${esc(li.name)}</h3><div class="sc sub">${esc(li.sub)}</div><p class="desc">${esc(li.desc)}</p>
+    <div class="u-rule"></div><div class="u-lines">${lines}</div>${spells}<div class="u-rule"></div>${xp}
+    <div class="u-acts">${acts}</div>${fine}`;
+}
+/** The rules an item's effect is written in, by the words of its (Chinese) text: what a cut is, critical hits, 易伤, 蓄势. */
+function keywords(it) {
+  const tx = (it.perk && it.perk.text) || '', ks = [];
+  if (tx.includes('砍中的伤害')) ks.push('cut');
+  if (it.crits || tx.includes('暴击')) ks.push('crit');
+  if (tx.includes('易伤')) ks.push('vuln');
+  if (tx.includes('蓄')) ks.push('store');
+  return ks;
+}
+/** 洗点: every point spent on the attributes comes back, to be spent again — on a second press, within four seconds of the first. */
+function respec() {
+  const g = C.game, now = performance.now();
+  if (!M.respecAt || now - M.respecAt > 4000) { M.respecAt = now; renderMenu(); note(t('note.respec.confirm')); return; }
+  M.respecAt = 0; const n = g.respec(); renderMenu(); note(n ? t('note.respec', { n }) : t('note.respec.none'));
+}
+/** The attribute leaf reads like a ledger: own + gear = total, and what the total comes to in a fight. */
+function statsBody() {
+  const g = C.game, D = C.data, RU = D.RULES, lp = g.levelProgress(), max = g.level >= RU.maxLevel, wins = Object.values(g.p.wins || {}).reduce((a, b) => a + b, 0), se = g.strikeElem;
+  const comes = {
+    health: () => [fmt(g.maxHealth), t('stats.comes.health')],
+    attack: () => [`${fmt(g.attack)}${se ? `<small style="color:${(D.ELEMENTS[se.type] || {}).color || 'inherit'}">+${fmt(se.power)} ${D.ELEMENTS[se.type] ? L.element(se.type) : ''}</small>` : ''}`, t('stats.comes.attack')],
+    shield: () => [fmt(g.shieldPoints), t('stats.comes.shield')],
+    magic: () => [`${(+RU.magicRecharge(g.magic)).toFixed(0)}<small>${t('stats.sec')}</small>`, t('stats.comes.magic')],
+  };
+  const attrs = D.STATS.map((s, i) => {
+    let de = ['', '']; try { de = comes[s](); } catch { /* a rule is missing: leave the cell empty */ }
+    return `<div class="u-attr ${i === M.stat ? 'on' : ''}" data-stat="${i}">${glyph(s)}
+      <div><div class="nm">${L.stat(s)}<span class="sc">${t('stat.en.' + s)}</span></div><div class="hp">${esc(L.statHelp(s))}</div></div>
+      <div class="lg"><b class="num own" data-l="${t('stats.own')}">${fmt(g.own(s))}</b><i>+</i><b class="num" data-l="${t('stats.gear')}">${fmt(g.gear(s))}</b><i>=</i><b class="num tot" data-l="">${fmt(g.total(s))}</b></div>
+      <div class="de"><b class="num">${de[0]}</b><i>${de[1]}</i></div>
+      <div class="u-plus ${g.points > 0 ? '' : 'off'}" data-plus="${i}">${glyph('plus')}</div></div>`;
+  }).join('');
+  return `<div class="u-body stats"><div class="u-me"><span class="u-loz huge"><b class="num">${g.level}</b></span>
+      <div class="col"><div class="lv">${t('stats.level', { n: g.level })}</div><div class="u-bar gold"><i class="fill" style="width:${(lp.frac * 100).toFixed(1)}%"></i></div><div class="xpn num">${max ? t('stats.top') : `${fmt(lp.xp)} / ${fmt(lp.need)}`}</div></div>
+      <div class="pts ${g.points > 0 ? 'has' : ''}">${t('stats.points')}<b class="num">${g.points}</b><small>${t('stats.pointsHow', { a: RU.pointsPerLevel, b: RU.pointsPerMastery })}</small><span class="u-btn second respec" data-respec>${M.respecAt && performance.now() - M.respecAt < 4000 ? t('stats.respec.confirm') : t('stats.respec')}</span></div>
+      <div class="rec"><span>${t('stats.wins')}<b class="num">${fmt(wins)}</b></span><span>${t('stats.falls')}<b class="num">${fmt(g.p.deaths || 0)}</b></span></div></div>
+    <div class="u-attrs"><div class="hd"><span></span><span></span><span class="lg"><span>${t('stats.own')}</span><span></span><span>${t('stats.gear')}</span><span></span><span>${t('stats.total')}</span></span><span class="de">${t('stats.inFight')}</span><span></span></div>${attrs}</div></div>`;
+}
+
+// ───────────────────────────────────────────────────────────── the system menu
+function openSys(page = 'main') {
+  if (Y.open || !C.canSys || !C.canSys() || S.result || S.fallen) return;
+  if (M.open) closeMenu();
+  Y.open = true; Y.page = page; Y.i = 0; Y.at = performance.now(); C.onSys(true); renderSys(); cls(E.sys, 'on', true);
+}
+/** relock: take the pointer again if the browser allows it now (it does after a click or Enter, not after Esc). */
+function closeSys(relock = false) { if (!Y.open) return; Y.open = false; cls(E.sys, 'on', false); C.onSys(false, relock); }
+function sysAllowed(a) { return !a.walk || C.hud.mode === 'explore'; }
+function sysAct() {
+  const a = SYS[Y.i]; if (!a || !sysAllowed(a)) return;
+  if (a.id === 'resume') return closeSys(true);
+  if (a.id === 'settings' || a.id === 'keys') { Y.page = a.id; Y.j = 0; return renderSys(); }
+  if (a.id === 'pack' || a.id === 'road') { closeSys(false); if (C.canOpenMenu()) openMenu(a.id === 'road' ? 'road' : 'gear'); }
+  if (a.id === 'unstuck') { closeSys(true); C.bus.emit('ui-run', { what: 'unstuck' }); }
+}
+function sysAdjust(dir) {
+  const d = SETTINGS[Y.j], st = C.settings; if (!d) return;
+  if (d.act === 'defaults') { st.defaults(); return renderSys(); }
+  if (d.act === 'fullscreen') {            // (the browser may refuse: then nothing changes)
+    try { const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); if (p && p.then) p.then(() => renderSys(), () => {}); } catch { /* not allowed here */ }
+    return;
+  }
+  if (d.opts) { const now = d.k === 'lang' ? L.lang : st.get(d.k), i = d.opts.findIndex((o) => o[0] === now), v = d.opts[(Math.max(0, i) + (dir >= 0 ? 1 : d.opts.length - 1)) % d.opts.length][0]; if (d.k === 'lang') L.choose(v); else st.set(d.k, v); }
+  else st.set(d.k, +Math.max(d.min, Math.min(d.max, st.get(d.k) + dir * d.step)).toFixed(3));
+  renderSys();
+}
+function sysKey(k) {
+  const dy = k === 'ArrowUp' || k === 'KeyW' ? -1 : k === 'ArrowDown' || k === 'KeyS' ? 1 : 0, dx = k === 'ArrowLeft' || k === 'KeyA' ? -1 : k === 'ArrowRight' || k === 'KeyD' ? 1 : 0, go = k === 'Enter' || k === 'NumpadEnter' || k === 'Space';
+  if (k === 'Escape' && performance.now() - (Y.at || 0) < 350) return;      // (the very press that let the pointer go and opened this must not close it again)
+  if (k === 'Escape' || k === 'Backspace') { if (Y.page === 'main') return closeSys(true); Y.page = 'main'; return renderSys(); }
+  if (Y.page === 'main') { if (dy) { const n = SYS.length; do { Y.i = (Y.i + dy + n) % n; } while (!sysAllowed(SYS[Y.i])); return renderSys(); } if (go) return sysAct(); return; }
+  if (Y.page === 'settings') { if (dy) { Y.j = (Y.j + dy + SETTINGS.length) % SETTINGS.length; return renderSys(); } if (dx) return sysAdjust(dx); if (go) return sysAdjust(1); return; }
+  if (go) { Y.page = 'main'; renderSys(); }
+}
+function renderSys() {
+  if (!Y.open) return; const st = C.settings, kc = (x, k) => `<span class="kc"${k ? ` data-k="${esc(k)}"` : ''}>${x}</span>`;      // (k: the key, when the cap says it in words)
+  let body, foot, head = [t('sys.paused'), t('sys.paused.sub')];
+  if (Y.page === 'settings') {
+    head = [t('sys.settings'), t('sys.settings.sub')];
+    body = SETTINGS.map((d, j) => {
+      const on = j === Y.j ? 'on' : ''; if (d.act) return `<div class="row act ${on}" data-set="${j}"><span class="nm">${t(d.name)}</span><span class="opts">${d.act === 'fullscreen' ? `<b class="${document.fullscreenElement ? 'on' : ''}">${t('set.on')}</b><b class="${document.fullscreenElement ? '' : 'on'}">${t('set.off')}</b>` : ''}</span><span class="val">${kc('Enter')}</span></div>`;
+      const v = d.k === 'lang' ? L.lang : st.get(d.k);                    // (the language shown as chosen is the one in use: an address may be holding it)
+      if (d.opts && d.opts.length > 3) { const i = d.opts.findIndex((o) => o[0] === v); return `<div class="row ${on}" data-set="${j}"><span class="nm">${t(d.name)}${d.help ? `<small>${t(d.help)}</small>` : ''}</span><span class="ctl pick"><i class="ar" data-adj="-1">‹</i><b class="on">${esc(d.raw ? d.opts[Math.max(0, i)][1] : t(d.opts[Math.max(0, i)][1]))}</b><i class="ar" data-adj="1">›</i></span><span class="val">${Math.max(0, i) + 1} / ${d.opts.length}</span></div>`; }      // (many choices — the languages: one at a time, ‹ ›)
+      if (d.opts) return `<div class="row ${on}" data-set="${j}"><span class="nm">${t(d.name)}${d.help ? `<small>${t(d.help)}</small>` : ''}</span><span class="opts">${d.opts.map((o, i) => `<b class="${o[0] === v ? 'on' : ''}" data-opt="${i}">${d.raw ? esc(o[1]) : t(o[1])}</b>`).join('')}</span><span class="val"></span></div>`;
+      return `<div class="row ${on}" data-set="${j}"><span class="nm">${t(d.name)}</span><span class="ctl"><i class="ar" data-adj="-1">‹</i><span class="u-bar plain" data-bar><i class="fill" style="width:${(clamp01((v - d.min) / (d.max - d.min)) * 100).toFixed(1)}%"></i></span><i class="ar" data-adj="1">›</i></span><span class="val num">${d.fmt(v)}</span></div>`;
+    }).join('');
+    foot = `<span>${kc('W')}${kc('S')}${t('foot.choose')}</span><span>${kc('A')}${kc('D')}${t('sys.foot.adjust')}</span><span data-back>${kc('Esc')}${t('sys.foot.back')}</span>`;
+  } else if (Y.page === 'keys') {
+    head = [t('sys.keys'), t('sys.keys.sub')];
+    body = `<div class="klist">${KEYS_HELP.map(([what, ks, only]) => `<div${only ? ` class="${only}only"` : ''}><span class="ks">${ks.map((x) => (x === '+' ? '<i>+</i>' : kc(x[0] === '@' ? t(x.slice(1)) : x, x))).join('')}</span><span>${t(what)}</span></div>`).join('')}</div>
+      <p class="fine">${t('keys.fine')}</p>`;
+    foot = `<span data-back>${kc('Esc')}${t('sys.foot.back')}</span>`;
+  } else {
+    body = SYS.map((a, i) => `<div class="row main ${i === Y.i ? 'on' : ''} ${sysAllowed(a) ? '' : 'off'}" data-sys="${i}"><span class="nm">${t(a.name)}</span><span class="sc">${t(a.sub)}${sysAllowed(a) ? '' : t('sys.notNow')}</span></div>`).join('');
+    foot = `<span>${kc('W')}${kc('S')}${t('foot.choose')}</span><span>${kc('Enter')}${t('foot.confirm')}</span><span data-back>${kc('Esc')}${t('sys.foot.resume')}</span>`;
+  }
+  E.sys.innerHTML = `<div class="panel ${Y.page}"><div class="ttl"><div class="rule"></div><h2>${head[0]}</h2><div class="sc">${head[1]}</div></div><div class="rows">${body}</div><div class="foot">${foot}</div></div>`;
+  const on = E.sys.querySelector('.row.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest' });
+}
+
+/** The road leaf: which run this is, who along the road has fallen in it, and the two things that can be done about it. */
+function roadBody() {
+  const g = C.game, D = C.data, RU = D.RULES, n = g.blood || 1, wins = Object.values(g.p.wins || {}).reduce((a, b) => a + b, 0);
+  let down = 0;
+  const stations = D.RUN.map((r, i) => {
+    const cfg = D.FOES[r.foe] || {}, fell = g.isBeaten(r.id), known = fell || g.wins(r.id) > 0; if (fell) down++;      // a foe never yet beaten keeps its name to itself
+    const fo = L.foe(r.foe);
+    return `<div class="st ${fell ? 'down' : ''} ${known ? '' : 'unk'}"><span class="u-loz"><b class="num">${i + 1}</b></span><div><div class="nm">${known ? esc(fo.name) : t('road.unknown')}</div><div class="sc">${known ? esc(fo.sub) : ''}</div></div><span class="s">${fell ? t('road.fallen') : ''}</span></div>`;
+  }).join('');
+  const acts = ROAD_ACTS.map((a, i) => { const armed = M.arm && M.arm.i === i && T - M.arm.t < 4;
+    return `<div class="u-attr ract ${i === M.road ? 'on' : ''} ${a.danger ? 'danger' : ''} ${armed ? 'armed' : ''}" data-road="${i}"><div><div class="nm">${t(a.name)}</div><div class="hp">${t(a.help)}</div></div><span class="u-btn ${i === M.road ? '' : 'second'}"><span class="kc">Enter</span>${armed ? t('road.again') : t('road.confirm')}</span></div>`; }).join('');
+  return `<div class="u-body stats road"><div class="u-me"><span class="u-loz huge"><b class="num">${n}</b></span>
+      <div class="col"><div class="lv">${t('road.life', { n })}</div><div class="xpn sc">${t('road.life.sub', { n })}</div></div>
+      <div class="pts">${t('road.draughts')}<b class="num">${g.potions}<small> / ${RU.potionMax}</small></b><small>${t('road.draughts.how')}</small></div>
+      <div class="rec"><span>${t('stats.wins')}<b class="num">${fmt(wins)}</b></span><span>${t('stats.falls')}<b class="num">${fmt(g.p.deaths || 0)}</b></span></div></div>
+    <div class="u-road"><div class="u-cap"><span>${t('road.cap')}</span><span class="sc">${t('road.cap.sub')}</span><span class="cnt"><b class="num">${down}</b> / <b class="num">${D.RUN.length}</b></span></div>
+      <div class="u-way">${stations}</div><div class="u-racts">${acts}</div>
+      <div class="u-fine">${t('road.fine')}</div></div></div>`;
+}
+function roadAct() {
+  const a = ROAD_ACTS[M.road]; if (!a) return;
+  if (a.now) return a.id === 'export' ? exportSave() : null;      // (nothing is lost by it: no second press)
+  if (!M.arm || M.arm.i !== M.road || T - M.arm.t > 4) { M.arm = { i: M.road, t: T }; renderMenu(); dirty = false; note(a.danger ? t('road.note.reset') : a.id === 'import' ? t('road.note.import') : t('road.note.confirm')); return; }
+  M.arm = null;
+  if (a.id === 'import') return importSave();
+  closeMenu(); C.bus.emit('ui-run', { what: a.id });
+}
+/** The save, out as a file (and onto the clipboard too: a page in a frame may not be let download). */
+function exportSave() {
+  const text = C.game.exportSave(), name = `unstained-city-save-${new Date().toISOString().slice(0, 10)}.json`; let file = false;
+  try { const url = URL.createObjectURL(new Blob([text], { type: 'application/json' })), a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000); file = true; } catch { /* no download here */ }
+  const done = (clip) => note(t(file ? (clip ? 'note.export.both' : 'note.export') : clip ? 'note.export.clip' : 'note.export.fail'));
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => done(true), () => done(false)); else done(false);
+}
+/** A save brought back from a file: it replaces the progress there is, and the page starts again on it. */
+function importSave() {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json,text/plain';
+  inp.addEventListener('change', () => { const f = inp.files && inp.files[0]; if (!f) return;
+    f.text().then((text) => { const why = C.game.importSave(text); if (why) { note(t('note.import.bad')); return; } note(t('note.import.ok')); setTimeout(() => location.reload(), 900); }, () => note(t('note.import.bad'))); });
+  inp.click();
+}
+
+// ───────────────────────────────────────────────────────────── after the fight
+function foeOf(enemy) { const D = C.data; if (typeof enemy === 'string') return { id: enemy, ...(D.ENEMIES[enemy] || { name: enemy }) }; return enemy || C.hud.enemy || {}; }
+function showVictory({ tally, enemy } = {}) {
+  if (!tally) return;
+  closeMenu(); S.pending.length = 0; E.tips.innerHTML = '';
+  const D = C.data, foe = foeOf(enemy), bonuses = tally.bonuses || [], fight = tally.xpFight ?? (tally.xpBase + bonuses.reduce((a, b) => a + (b.xp || 0), 0)), share = tally.share ?? tally.xpEach ?? 0;
+  const items = tally.items.map((it) => { const d = D.ITEM[it.id] ? L.item(D.ITEM[it.id]) : { name: it.id };
+    const right = it.wasMastered ? `<span class="was">${t('win.wasted')}</span>` : `<span class="num">+${fmt(it.gained)}</span>${it.mastered ? `<span class="u-seal" data-seal>${t('win.seal')}</span>` : ''}`;
+    return `<div class="itm ${it.wasMastered ? 'waste' : ''}" data-i>${ico(it.id)}<div class="nm">${esc(d.name)}</div><div class="u-bar thin gold plain"><i class="ghost" style="width:${(it.after / it.max * 100).toFixed(1)}%"></i><i class="fill" style="width:${(it.before / it.max * 100).toFixed(1)}%" data-to="${(it.after / it.max * 100).toFixed(1)}"></i></div><div class="r">${right}</div></div>`; }).join('');
+  E.result.innerHTML = `<div class="u-tally"><div class="top"><div class="sc">${t('win.title.sub')}</div><h2>${t('win.title')}</h2>${foe.name ? `<div class="who">${esc(t('win.who', { name: L.foe(foe).name }))}</div>` : ''}</div><div class="rl"></div>
+    <div class="bon ${bonuses.length >= 3 ? 'two' : ''}"><div class="ln" data-l><span>${t('win.fight')}</span><span class="num">+${fmt(tally.xpBase)}</span></div>
+    ${bonuses.map((b) => `<div class="ln" data-l><span>${esc(L.bridge(b.label, 'bonus'))}</span><span class="num">+${fmt(b.xp)}</span></div>`).join('')}</div>
+    <div class="ln sum" data-l><span>${t('win.sum')}</span><span class="num">${fmt(fight)}</span></div>
+    <div class="part" data-p>${t('win.split')}<b class="num">${fmt(share)}</b></div>
+    <div class="its">${items}</div>
+    <div class="net" data-net><span>${t('win.net')}<b class="num">${fmt(tally.xpTotal)}</b></span></div>
+    <div class="lvl" data-lv><span class="u-loz"><b class="num" data-lvn>${tally.levelBefore}</b></span><div class="u-bar gold"><i class="fill" data-lvf style="width:${(tally.levelFrac.before * 100).toFixed(1)}%"></i></div><span class="t">${t('win.xp')}<span class="num" style="color:var(--paper);font-size:14px">+${fmt(tally.xpHero ?? tally.xpTotal)}</span></span></div>
+    <div class="gains" data-g>${tally.pointsGained ? `<div>${t('win.points')}<span class="num">+${tally.pointsGained}</span></div>` : ''}<div>${coin()}${t('win.gold')}<span class="num" data-gold>+0</span></div></div>
+    <div class="u-go" data-go><span class="kc">Enter</span>${t('win.go')}${tally.pointsGained ? `<small>${t('win.go.points')}</small>` : ''}</div></div>`;
+  hydrate(E.result);
+  S.result = { t: TEST && TEST.frozen ? 99 : 0, tally, done: false, lv: tally.levelFrac.before, lvTarget: (tally.levelAfter - tally.levelBefore) + tally.levelFrac.after };
+  cls(E.result, 'on', true);
+}
+function stepResult(dt) {
+  const r = S.result; if (!r || r.done) return;
+  r.t += dt;
+  const q = (s) => [...E.result.querySelectorAll(s)], one = (s) => E.result.querySelector(s), lines = q('[data-l]'), items = q('[data-i]'), tl = r.tally;
+  lines.forEach((n, i) => cls(n, 'in', r.t > 0.5 + i * 0.22));
+  const t1 = 0.75 + lines.length * 0.22;
+  cls(one('[data-p]'), 'in', r.t > t1);
+  items.forEach((n, i) => { const on = r.t > t1 + 0.4 + i * 0.16; cls(n, 'in', on); if (on) { const f = n.querySelector('.fill'); if (f.dataset.to) { f.style.width = f.dataset.to + '%'; delete f.dataset.to; } const s = n.querySelector('[data-seal]'); if (s) cls(s, 'in', r.t > t1 + 0.4 + i * 0.16 + 1.15); } });
+  const t2 = t1 + 0.4 + items.length * 0.16 + 1.0;
+  cls(one('[data-net]'), 'in', r.t > t2); cls(one('[data-lv]'), 'in', r.t > t2 + 0.15);
+  if (r.t > t2 + 0.4) {
+    r.lv = Math.min(r.lvTarget, r.lv + dt * Math.max(1.1, (r.lvTarget - tl.levelFrac.before) / 1.6));
+    const whole = Math.min(tl.levelAfter - tl.levelBefore, Math.floor(r.lv + 1e-6)), frac = r.lv >= r.lvTarget ? tl.levelFrac.after : r.lv - whole;
+    one('[data-lvf]').style.width = (frac * 100).toFixed(1) + '%'; one('[data-lvn]').textContent = tl.levelBefore + whole;
+  }
+  const t3 = t2 + 1.3;
+  cls(one('[data-g]'), 'in', r.t > t3);
+  const gold = one('[data-gold]'); if (gold) gold.textContent = '+' + fmt(tl.gold * clamp01((r.t - t3) / 0.9));
+  if (r.t > t3 + 1.0) { cls(one('[data-go]'), 'in', true); if (r.lv >= r.lvTarget) r.done = true; }
+}
+function showFallen({ enemy, last, blood } = {}) {
+  closeMenu(); S.pending.length = 0; E.tips.innerHTML = '';
+  const foe = foeOf(enemy);
+  // felled on the road: fight it again, or walk this run again from the headland. Felled by the last of them: the run is over, and the next begins.
+  const n = blood || C.game.blood || 1;
+  const who = foe.name ? L.foe(foe).name : '';
+  E.fallen.innerHTML = last
+    ? `<div class="rule"></div><h2>${t('fall.title')}</h2><div class="sc">${t('fall.sub.last', { n })}</div><p>${esc(t('fall.p.last', { name: who || t('fall.it') }))}</p><div class="u-go in" data-go><span class="kc">Enter</span>${t('fall.next')}</div>`
+    : `<div class="rule"></div><h2>${t('fall.title')}</h2><div class="sc">${esc(t('fall.sub', { n }))}</div><p>${who ? esc(t('fall.p', { name: who })) : t('fall.p.none')}</p><div class="u-go in" data-go><span class="kc">Enter</span>${t('fall.again')}</div><div class="u-go in alt" data-again><span class="kc">R</span>${t('fall.restart')}</div>`;
+  S.fallen = last ? 'last' : true; cls(E.fallen, 'on', true);
+}
+/** Between two runs: years pass. A dark card with the run's number, lifting by itself onto the headland. */
+function showBlood({ n = 2, how = 'fell', years = 20 } = {}) {
+  if (!E.bloodCard) return;
+  E.bloodCard.innerHTML = `<div class="yr">${t('blood.years', { n: years })}</div><div class="rule"></div><h2>${t('blood.title', { n })}</h2><div class="sc">${t('blood.sub', { n })}</div><p>${how === 'won' ? t('blood.won') : t('blood.fell')}</p>`;
+  again(E.bloodCard, 'go');
+}
+function dismiss(restart = false) {
+  if (S.result) {
+    if (!S.result.done && S.result.t < 90) { S.result.t = 90; stepResult(5); stepResult(5); return; }   // first press: skip the count-up
+    S.result = null; cls(E.result, 'on', false); C.bus.emit('ui-continue', { from: 'victory' });
+    if (C.game.points > 0) S.pending.push({ t: T + 0.4, text: t('toast.toSpend', { n: C.game.points }), sub: t('toast.toSpend.sub') });
+  } else if (S.fallen) { const again = restart === true && S.fallen !== 'last'; S.fallen = false; cls(E.fallen, 'on', false); C.bus.emit('ui-continue', { from: 'defeat', restart: again }); }
+}
+
+// ───────────────────────────────────────────────────────────── test views (a throw-away profile; nothing is saved)
+function startTest(kind, q) {
+  const g = C.game, H = C.hud, D = C.data;
+  g.save = () => {};                                            // the test profile never reaches localStorage
+  g.p = g.fresh();
+  Object.assign(g.p, { level: 4, xp: 900, gold: 2380, points: 3, deaths: 2, wins: { bridge_warden: 3 } });
+  g.p.stats = { health: 2, attack: 3, shield: 1, magic: 0 };
+  Object.assign(g.p.inv, { w_warden: { xp: 200 }, w_ferry: { xp: 470 }, s_plank: { xp: 200 }, s_kite: { xp: 190 }, h_kettle: { xp: 90 }, h_bascinet: { xp: 0 }, a_gambeson: { xp: 150 }, r_ash: { xp: 200 }, r_spark: { xp: 300 } });
+  g.p.equipped = { weapon: 'w_ferry', shield: 's_kite', helm: 'h_kettle', armor: 'a_gambeson', ring: 'r_spark' };
+  TEST = { kind, frozen: q.has('uit'), at: +q.get('uit') || 0, t: 0 };
+  if (TEST.frozen) R.classList.add('fz');
+  if (q.has('uislot')) M.slot = Math.max(0, Math.min(4, +q.get('uislot') || 0));
+  if (q.has('uisel')) { M.sel.gear[M.slot] = +q.get('uisel') || 0; M.sel.shop[M.slot] = +q.get('uisel') || 0; }
+  const open = (leaf) => { M.open = true; M.leaf = leaf; C.onMenu(true); renderMenu(); cls(E.menu, 'on', true); };
+  if (kind === 'menu') open('gear');
+  else if (kind === 'shop') { if (!q.has('uisel')) M.sel.shop[M.slot] = 2; open('shop'); }
+  else if (kind === 'stats') { M.stat = 1; open('stats'); }
+  else if (kind === 'sys') { Y.open = true; Y.page = q.get('uipage') || 'main'; Y.i = +q.get('uisel') || 0; Y.j = +q.get('uisel') || 0; renderSys(); cls(E.sys, 'on', true); }
+  else if (kind === 'road') { g.p.blood = 2; g.p.beaten = { bridgehead: 2, midbridge: 2 }; g.p.wins = { bridgehead: 3, midbridge: 2, gate: 1, court: 1, throne: 1 }; g.p.potions = 3; M.road = q.has('uisel') ? +q.get('uisel') : 0; open('road'); }
+  else if (kind === 'victory') {
+    const en = D.ENEMIES.bridge_warden;   // one item about to be mastered, one already mastered (its share is wasted), the level about to turn
+    Object.assign(g.p, { level: 2, xp: 600, points: 0 }); g.p.inv.w_ferry.xp = 560; g.p.inv.h_kettle.xp = 200; g.p.inv.a_gambeson.xp = 60;
+    const tally = g.reward({ xp: en.xp(1), gold: en.gold(1), bonuses: [{ label: '招架 × 3', xp: 30 }, { label: '完美闪避', xp: 20 }], enemy: 'bridge_warden' });
+    S.pending.length = 0; showVictory({ tally, enemy: 'bridge_warden' });
+  } else if (kind === 'defeat') showFallen({ enemy: q.get('uienemy') || 'bridge_warden', last: q.has('uilast'), blood: +q.get('uiblood') || 1 });
+  else if (kind === 'blood') showBlood({ n: +q.get('uiblood') || 2, how: q.get('uihow') || 'fell', years: 21 });
+  else if (kind === 'explore') { TEST.mock = () => { H.mode = 'explore'; H.prompt = { key: 'E', text: t('test.inscription') }; }; setTimeout(() => { toast(t('toast.mastered', { name: L.item(D.ITEM.w_warden).name }), t('toast.points', { n: 1 })); toast(t('toast.level', { n: 5 }), t('toast.points', { n: 2 })); }, 300); }
+  else if (kind === 'hud') { H.mode = 'duel'; TEST.mock = hudMock(); if (TEST.frozen) { S.mute = true; TEST.mock(0); TEST.mock(Math.max(0, TEST.at - 0.45)); syncHud(0); S.mute = false; TEST.mock(TEST.at); } }   // replay to the moment; only the last instants speak
+}
+/**
+ * A believable fight on an 18-second loop: t → writes `hud`, fires `bus` events as their moments pass.
+ * A parry and the guard breaking, swings and a pattern; a wound; a block; a dodge; a spell; the strike of wrath and a
+ * longer pattern; the foe beaten.
+ */
+function hudMock(rank = 3) {
+  const H = C.hud, bus = C.bus, g = C.game, en = C.data.ENEMIES.bridge_warden, RU = C.data.RULES, hpMax = en.hp(rank), dmg = en.damage(rank), LOOP = 18;
+  const fire = Math.round(dmg * 0.25), CO = (id) => { const c = RU.combos.find((q) => q.id === id); return { id, name: c.name, mult: c.mult }; };
+  // the pilgrim's swings that land: [time, key, times the attack, pattern completed]
+  const swings = [[2.3, 'J', 1], [2.62, 'L', 1], [2.94, 'J', 2, 'huge'], [3.26, 'I', 1], [3.58, 'K', 1], [13.3, 'J', 1], [13.6, 'L', 1], [13.9, 'I', 1], [14.2, 'K', 1], [14.5, 'J', 3, 'ultra']];
+  const unit = (at) => (at < 8 ? 0.06 : 0.045), amt = (at, m) => Math.round(unit(at) * m * hpMax);
+  const ev = [[0.02, () => bus.emit('engage', { enemy: 'bridge_warden', rank })],
+    [1.2, () => bus.emit('parry', { grade: 'good' })], [2.0, () => bus.emit('parry', { grade: 'great' })], [2.05, () => bus.emit('break', { kind: 'parry' })],
+    [5.6, () => bus.emit('hurt', { amount: dmg, elem: null, blocked: false, guardBroken: false })],
+    [7.2, () => { bus.emit('block', { cost: 2, broken: false }); bus.emit('hurt', { amount: fire, elem: 'fire', blocked: true }); }],
+    [8.6, () => bus.emit('dodge', { perfect: true })],
+    [11.6, () => { bus.emit('cast', { spell: 'cinder', name: '余烬', kind: 'bolt', elem: 'fire', amount: amt(11.6, 2) }); bus.emit('hit', { amount: amt(11.6, 2), elem: 'fire', spell: true, combo: null }); }],
+    [13.0, () => { bus.emit('super', {}); bus.emit('break', { kind: 'wrath' }); }],
+    [15.6, () => { bus.emit('swing', { dir: 'L' }); bus.emit('hit', { amount: amt(15.6, 1), elem: null, combo: null }); }]];
+  for (const [t, k, m, c] of swings) ev.push([t, () => { bus.emit('swing', { dir: k }); bus.emit('hit', { amount: amt(t, m), elem: null, combo: c ? CO(c) : null }); }]);
+  ev.sort((x, y) => x[0] - y[0]);
+  const seg = (t, a, b) => clamp01((t - a) / (b - a)), hp0 = Math.round(g.maxHealth * 0.5);
+  let last = -1;
+  return (t) => {
+    const u = t % LOOP;
+    if (last >= 0) { const pu = last % LOOP; for (const [at, fn] of ev) if (u >= pu ? at > pu && at <= u : at > pu || at <= u) fn(); }   // the moments passed since the last call
+    last = t;
+    let f = 1; for (const [at, , m] of swings) if (u > at) f -= unit(at) * m; if (u > 11.6) f -= unit(11.6) * 2; if (u > 15.6) f = 0;
+    H.mode = 'duel';
+    H.enemy = { name: en.name, sub: en.sub, level: en.level(rank), rank, hp: Math.max(0, Math.round(f * hpMax)), hpMax, state: u > 15.6 ? 'doomed' : (u > 2.05 && u < 4) || (u > 13 && u < 15.4) ? 'broken' : 'guard', open: 0 };
+    const shMax = g.shieldPoints;
+    H.player = { hp: hp0 - (u > 5.6 ? dmg : 0) - (u > 7.2 ? fire : 0), hpMax: g.maxHealth, shield: shMax - (u > 7.2 ? 2 : 0), shieldMax: shMax, shieldBroken: false, blocking: u > 6.8 && u < 7.3,
+      super: u < 13 ? clamp01(0.2 + u / 13 * 0.8) : seg(u, 13, 50), magic: u < 11.6 ? clamp01(0.4 + u / 11 * 0.6) : seg(u, 11.6, 60),
+      casting: u >= 10.4 && u < 11.6 ? { strokes: u < 10.8 ? '' : u < 11.1 ? 'J' : u < 11.4 ? 'JI' : 'JIL', spells: g.spells } : null };
+    H.threat = null; H.combo = null; H.prompt = null;
+  };
+}
+
+// ───────────────────────────────────────────────────────────── entry points
+/**
+ * ctx: { game, hud, bus, data, icons: { get(id) → Promise<string|null> }, canOpenMenu() → bool, onMenu(open: bool) }
+ */
+export function initUI(ctx) {
+  C = ctx; L.use(ctx.data); build(); bind(); padMode();      // (a controller may have been picked up while the world was loading)
+  const q = new URLSearchParams(location.search), t = q.get('uitest');
+  if (t) startTest(t, q);
+  if (typeof window !== 'undefined') window.__ui = { M, S, Y, openMenu, closeMenu, openSys, closeSys, toast, word, number, refreshIcons };
+}
+export function updateUI(dt) {
+  if (!C) return;
+  if (!(TEST && TEST.frozen)) T += dt;                       // (a frozen test view also holds the interface's own clock)
+  if (TEST && TEST.mock) TEST.mock(TEST.frozen ? TEST.at : (TEST.t += dt));   // (re-applied every frame: the real combat may be writing `hud` too)
+  syncHud(dt);
+  if (dirty) { dirty = false; if (M.open) renderMenu(); }
+  if (S.result) stepResult(dt);
+}

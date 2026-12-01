@@ -1,0 +1,14 @@
+# what stays on this machine: tests, stills, browser profiles, the built site, local settings
+node_modules/
+out/
+.claude/
+.DS_Store
+*.log
+
+# the bake's big originals (about 560 MB; world.bin alone is over GitHub's 100 MB limit). The game reads their packed
+# copies in public/assets/pack (tools/pack.js); a new bake makes them again (README「重新生成」).
+public/assets/*.bin
+public/assets/foes/*.bin
+public/assets/props/*.bin
+public/assets/tex/*.png
+!public/assets/tex/noise_rgba.png
