@@ -41,7 +41,7 @@ if [ -n "$BIG" ]; then echo "  ! larger than Cloudflare's 25 MiB per file: $BIG"
 
 # itch.io: an HTML5 project takes a zip with index.html at its top (at most 1000 files)
 rm -f out/unstained-city-itch.zip
-if command -v zip >/dev/null 2>&1; then
+if [ -z "$CF_PAGES" ] && command -v zip >/dev/null 2>&1; then      # (not on Cloudflare's build machine: only out/site goes online there)
   (cd out/site && zip -qr ../unstained-city-itch.zip . -x '_headers')
   echo "· out/unstained-city-itch.zip: $(du -h out/unstained-city-itch.zip | cut -f1) (for itch.io: Kind of project → HTML, upload, tick “This file will be played in the browser”)"
 else echo "· no zip on this machine: the itch.io zip is skipped"; fi
