@@ -19,6 +19,8 @@ npm start        # 即 node serve.js → http://localhost:8790
 
 ## 上线：放到网上，打开网页就能玩
 
+**现在的做法**：网站在 <https://the-unstained-city.pages.dev/>。Cloudflare Pages 连着这个 GitHub 仓库（构建命令 `npm run release`，输出目录 `out/site`，Node 版本由 `.node-version` 指定），每次推到 `main` 都会自动构建、几分钟后上线；Cloudflare 后台项目的 Deployments 里可以把任何一个旧版本一键回滚。分享链接时显示的预览图是 `public/og.jpg`（1200×630），标题和描述在 `index.html` 的 `og:` 标签里；换了域名要一起改。下面是当初选托管时的比较和手动上传的办法，留作参考。
+
 整个游戏是一个**纯静态网站**（没有服务器程序、没有数据库，存档在玩家自己的浏览器里），所以只要一个能放静态文件的地方就行。
 `tools/release.sh` 一条命令打出 `out/site`（要放上网的全部文件，约 450 个、约 150 MB，最大的单个文件不到 9 MB），
 同时打出给 itch.io 用的 `out/unstained-city-itch.zip`（约 145 MB）。

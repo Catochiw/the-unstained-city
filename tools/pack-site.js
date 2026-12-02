@@ -36,6 +36,9 @@ export async function buildSite(idx, { root, A, OUT, dir, log }) {
   if (/"\/vendor\//.test(html)) throw new Error('index.html: an import map entry this step does not know');
   put('index.html', null, html);
   put('style.css', path.join(pub, 'style.css'));
+  if (fs.existsSync(path.join(pub, 'og.jpg'))) put('og.jpg', path.join(pub, 'og.jpg'));      // (the picture a shared link shows)
+  // a missing file answers 404, not the page (Cloudflare Pages serves index.html for any unknown address when there is no 404.html)
+  put('404.html', null, '<!doctype html><meta charset="utf-8"><title>无垢城 · 404</title><body style="background:#0b0a09;color:#d8c597;font:16px Georgia,serif;display:grid;place-items:center;height:100vh;margin:0"><p>这里什么也没有 · Nothing here — <a style="color:#f0dfb0" href="./">回到无垢城 · back to the city</a></p>');
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
   for (const f of walk(path.join(pub, 'js'))) if (/\.(js|css)$/.test(f)) put(path.relative(pub, f), f);
   put('vendor/three/build/three.module.min.js', path.join(nm, 'three', 'build', 'three.module.min.js'));

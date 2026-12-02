@@ -5,7 +5,7 @@
 <p align="center">
 海中孤岩上的一座哥特城塞，和守在路上的人。<br>
 A Gothic citadel on a crag in the sea, and those who guard the road to it.<br><br>
-<b>▶ 在线试玩 · Play online：即将上线 · coming soon</b><br><br>
+<b>▶ <a href="https://the-unstained-city.pages.dev/">在线试玩 · Play online</a></b><br><br>
 <a href="#中文">中文</a> · <a href="#english">English</a> · <a href="CHANGELOG.md">更新记录 · Changelog</a>
 </p>
 
