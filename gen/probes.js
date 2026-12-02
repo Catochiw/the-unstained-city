@@ -1,6 +1,7 @@
 // Ambient probes for things that move (the warden, the pilgrim's own sword and shield): at points along the walk and
 // over the duelling ground, the three baked light channels are gathered for six directions (an "ambient cube").
 //   node gen/probes.js [--samples=192] [--threads=N]      → public/assets/probes.json      (does not touch the world files)
+//   --out=dir: write dir/probes.json instead (a dry run, to look at a draft)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,6 +13,7 @@ import { PROBES as UNDER } from './level/dungeon.js';
 import { WALK_PROBES } from './level/walls.js';
 import { ARENA_PROBES } from './level/east.js';
 import { HPROBES } from './level/harbour.js';
+import { PG_PROBES } from './level/arena.js';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v ?? true]; }));
 const root = path.dirname(fileURLToPath(import.meta.url)), t0 = Date.now(), log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(1)}s]`, ...a);
@@ -46,8 +48,11 @@ for (const l of UNDER.lines) along(l, 1.5, 3.0);
 for (const p of ARENA_PROBES) put(p);
 // the sea stair, its chambers and the harbour in the sea cave
 for (const p of HPROBES) put(p);
+// the floor of the Proving Ground, the daily challenge's arena on its sea stack
+for (const p of PG_PROBES) put(p);
 log(pts.length, 'probes');
 const r = await bake(prep, { ...meta, samples: args.samples ? +args.samples : 192, threads: args.threads ? +args.threads : undefined, anchors: mesh.anchors, probes: pts, probesOnly: true, log });
-const file = path.join(root, '..', 'public', 'assets', 'probes.json');
+const file = args.out ? path.join(path.resolve(String(args.out)), 'probes.json') : path.join(root, '..', 'public', 'assets', 'probes.json');
+fs.mkdirSync(path.dirname(file), { recursive: true });
 fs.writeFileSync(file, JSON.stringify({ probes: r.probes }));
 log('wrote', file, (fs.statSync(file).size / 1024).toFixed(0), 'kB');

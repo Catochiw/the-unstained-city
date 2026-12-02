@@ -8,6 +8,9 @@
 // put on the GPU as it is added: no hitch when a part lands), and once the world is whole the maps at the size the
 // quality asks for. Everything is read up front, as before, for the tools (?cam, ?shot, ?enc), with ?full=1, and for a
 // returning visitor whose browser still holds the packed files.
+// The daily challenge's arena is a part of its own, packed right after the first (pack index: arenaPart). loadWorld(…,
+// { arena: true }) reads it with the first part, its maps as theirs, before it resolves — a daily link opens on the arena.
+// Without it, a first visit starts on the first part alone, and the arena's part comes in the background in its turn.
 import * as THREE from 'three';
 import { ATMOS } from './sky.js';
 import { packIndex, packURL, fetchBody, unzip, decodeWorldChunk, decodeCollide, fnv, offThread, prefetch } from './unpack.js';
@@ -18,7 +21,8 @@ const store = { get: (k) => { try { return localStorage.getItem(k); } catch { re
 /** Is this file in the browser's cache? true / false, or null where the browser cannot say. */
 const cached = (url) => fetch(url, { cache: 'only-if-cached', mode: 'same-origin' }).then((r) => r.ok, () => false).catch(() => null);
 
-export async function loadWorld(scene, materials, shadows, onProgress = () => {}) {
+/** opts.arena: also read the daily challenge's arena before resolving (see above). */
+export async function loadWorld(scene, materials, shadows, onProgress = () => {}, opts = {}) {
   const Q = new URLSearchParams(location.search), bust = `?v=${Date.now()}`;
   const [infoText, pack, manifest] = await Promise.all([
     fetch('assets/world.json' + bust).then((r) => r.text()),
@@ -40,7 +44,10 @@ export async function loadWorld(scene, materials, shadows, onProgress = () => {}
   const returning = progressive && store.get(WARM) === sig;
   if (returning && (await cached(packURL(pw.parts[pw.parts.length - 1]))) !== false) progressive = false;
   if (progressive) materials.holdTexTier('low');      // (the maps at half size until the world is whole: then as the quality asks)
-  const parts = pw ? (progressive ? [pw.parts[0]] : pw.parts) : null;
+  // what is read before this resolves: the first part, and the arena's with it when asked
+  const ap = pw && pw.arenaPart > 0 && pw.parts[pw.arenaPart] ? pw.arenaPart : -1;
+  const first = progressive ? [0, ...(opts.arena && ap > 0 ? [ap] : [])] : [];
+  const parts = pw ? (progressive ? first.map((i) => pw.parts[i]) : pw.parts) : null;
   // the materials, in the order the chunks name them (all of them now: their shaders are made behind the veil); a
   // material whose first chunk is in a later part waits for its maps until that part comes
   const startMats = new Set(parts ? parts.flatMap((p) => p.chunks.map((ci) => info.chunks[ci].mat)) : info.chunks.map((c) => c.mat));
@@ -148,14 +155,22 @@ export async function loadWorld(scene, materials, shadows, onProgress = () => {}
     if (resting) return; resting = true;
     const renderer = shadows.renderer, st = world.status, eye = new THREE.Vector3(...(pw.eye || [0, 0, 0]));
     const boxes = pw.parts.map((p) => p.chunks.map((ci) => new THREE.Box3(new THREE.Vector3(...info.chunks[ci].lo), new THREE.Vector3(...info.chunks[ci].hi))));
-    const todo = pw.parts.map((p, i) => i).filter((i) => i > 0), ready = [];
+    const todo = pw.parts.map((p, i) => i).filter((i) => !first.includes(i)), ready = [];
     // where the pilgrim is (or, a returning one, where they will stand once in): the part with a chunk nearest to it
-    // comes next; near the start, the packed order (what is seen from there before what is merely near)
+    // comes next; near the start, the packed order (what is seen from there before what is merely near) — the arena's
+    // part, packed second for the daily challenge's sake, where its distance from the start puts it (arenaTurn)
     const resume = (() => { try { const a = game.resumeAt; return a ? new THREE.Vector3(a[0], a[1] + 1.6, a[2]) : null; } catch { return null; } })();
     const where = () => (camera && camera.position.distanceTo(eye) > 40 ? camera.position : resume && resume.distanceTo(eye) > 40 ? resume : null);
     const near = (i, p) => Math.min(...boxes[i].map((b) => b.distanceToPoint(p)));
-    const next = () => { if (!todo.length) return -1; const p = where(); let k = 0; if (p) { let best = 1e9; todo.forEach((i, j) => { const d = near(i, p); if (d < best) { best = d; k = j; } }); } return todo.splice(k, 1)[0]; };
-    let inFlight = 0, partsIn = 1;
+    const rank = (i) => (i === ap && pw.arenaTurn > 0 ? pw.arenaTurn - 0.5 : i);
+    const next = () => {
+      if (!todo.length) return -1;
+      const p = where(); let k = 0;
+      if (p) { let best = 1e9; todo.forEach((i, j) => { const d = near(i, p); if (d < best) { best = d; k = j; } }); }
+      else todo.forEach((i, j) => { if (rank(i) < rank(todo[k])) k = j; });
+      return todo.splice(k, 1)[0];
+    };
+    let inFlight = 0, partsIn = first.length;
     const pull = () => {
       while (inFlight < 2) {
         const i = next(); if (i < 0) return; inFlight++;

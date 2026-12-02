@@ -20,8 +20,14 @@ import { ImpactLights } from './game/fightfx.js';
 import { Pace } from './pace.js';
 import { Trail } from './game/trail.js';
 import { initPad, pollPad, pad } from './gamepad.js';
+import { initTouch, pollTouch } from './touch.js';
+const TOUCH = document.documentElement.classList.contains('touch');      // a phone or a tablet: index.html says so before anything loads
+import { Daily } from './game/daily.js';
 
 const Q = new URLSearchParams(location.search);
+// ?daily[=date]: the daily challenge — the day's pilgrim is borrowed at once, before anything reads the save (game/daily.js)
+const daily = Q.has('daily') ? Daily.fromQuery(Q, game) : null;
+if (daily) { document.documentElement.classList.add('daily'); window.__daily = daily; }
 const $ = (id) => document.getElementById(id);
 // ── what the page itself says (title, loading line, the walking hint, the name of a place), in the player's language
 let statusSaid = null, runSaid = null, labelSaid = null;
@@ -35,7 +41,7 @@ function pageText() {
   document.title = t('page.doc');
   const h1 = document.querySelector('#title h1'), sub = document.querySelector('#title .sub'), tip = document.querySelector('#title .tip');
   if (h1) h1.textContent = t('page.title'); if (sub) sub.textContent = t('page.sub'); if (tip) tip.textContent = said('page.tip');
-  $('hint').textContent = said('page.hint');
+  $('hint').textContent = said(TOUCH ? 'touch.hint' : 'page.hint');
   if (statusSaid) $('status').textContent = said(statusSaid[0], statusSaid[1]); if (runSaid) $('run').textContent = t('page.run', runSaid); if (labelSaid) label(labelSaid);
 }
 pageText(); L.on(pageText); bus.on('input', pageText);
@@ -52,7 +58,10 @@ renderer.setOpaqueSort((a, b) => (a.renderOrder !== b.renderOrder ? a.renderOrde
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(+Q.get('fov') || 60, 1, 0.14, 1400);
-const shadows = new Shadows(renderer, ATMOS.sunDir, settings.get('quality') === 'low' ? { near: 1024, far: 2048 } : {});      // ('low' from the start: a quarter of the shadow maps' memory)
+// a phone or a tablet (index.html marks html.touch): played with the thumbs (touch.js), and on 'auto' it starts lighter — fewer pixels, the
+// 2048 maps at half, a quarter of the shadow maps' memory, the smallest far pieces left out — since such a device has less of everything
+const LIGHT = TOUCH && settings.get('quality') === 'auto';
+const shadows = new Shadows(renderer, ATMOS.sunDir, settings.get('quality') === 'low' || LIGHT ? { near: 1024, far: 2048 } : {});      // ('low' from the start: a quarter of the shadow maps' memory)
 const materials = new Materials(renderer, shadows.uniforms);
 const post = new Post(renderer, shadows.uniforms);
 Trail.env = materials.global;      // every blade's streak reads the sky from here: under a dark sky it burns lower
@@ -62,18 +71,18 @@ scene.add(sky.mesh);
 // What the picture is built from: a budget of pixels. By default a governor moves it (see frame()); the player may fix it
 // instead (settings: quality), and ?px= fixes it for a measurement.
 const QUALITY = { low: 0.75e6, mid: 1.2e6, high: 2.0e6 };
-let fixed = +Q.get('px') || QUALITY[settings.get('quality')] || 0, PXMAX = fixed || 1.75e6;
+let fixed = +Q.get('px') || QUALITY[settings.get('quality')] || 0, PXMAX = fixed || (LIGHT ? 1.0e6 : 1.75e6);
 let budget = PXMAX, govN = 0, govAcc = 0, govMiss = 0, govSlow = 0, govHold = 3, govTry = 0, govTryT = 0, govWait = 15, govNext = 0;
 // The size textures are shown at (where assets/pack has them in two sizes): 'high' as made, 'mid' the 2048 maps at half,
 // 'low' all at half. 'auto' takes 'mid' on a machine that says it has little memory. (?tex=high|mid|low fixes it.)
-const texTierOf = (q) => (q === 'low' || q === 'mid' || q === 'high' ? q : typeof navigator !== 'undefined' && navigator.deviceMemory && navigator.deviceMemory <= 4 ? 'mid' : 'high');
+const texTierOf = (q) => (q === 'low' || q === 'mid' || q === 'high' ? q : TOUCH || (typeof navigator !== 'undefined' && navigator.deviceMemory && navigator.deviceMemory <= 4) ? 'mid' : 'high');
 materials.texTier = Q.get('tex') || texTierOf(settings.get('quality'));
 // What 'mid' and 'low' give up besides pixels ('high' gives up nothing): a piece of the world (a chunk: one material in
 // one 36 m cell) is left out once it is narrower than `cull` of its distance (at 0.02, a 1 m candlestick 50 m off — under
 // ~15 pixels); 'low' also draws no sun shafts and redraws the sun's near shadow map every other frame. 'auto' takes 'mid',
 // then 'low', only if the frames still come late once its resolution is at its floor. (?lean=0|mid|low fixes it.)
 const LEAN = { mid: { cull: 0.008, shafts: true, shadowEvery: 1 }, low: { cull: 0.02, shafts: false, shadowEvery: 2 } };
-const leanOf = (q) => (Q.has('lean') ? LEAN[Q.get('lean')] || null : LEAN[q] || null);
+const leanOf = (q) => (Q.has('lean') ? LEAN[Q.get('lean')] || null : LEAN[q] || (q === 'auto' && TOUCH ? LEAN.mid : null));
 let lean = leanOf(settings.get('quality')), autoLean = 0, frameNo = 0;
 function setLean(l) { lean = l; if (!(lean && lean.cull) && state.world) for (const o of state.world.group.children) o.visible = true; }
 const pace = new Pace(Q.has('fps') ? +Q.get('fps') : 60);       // frames come evenly, at about sixty a second, whatever the display's rate
@@ -92,13 +101,14 @@ function resize() {
 addEventListener('resize', resize); resize();
 
 const state = { started: false, time: 0, world: null, player: null, area: null, areaT: 0, tour: null, envT: 0, env: { indoor: 0, fire: 0 } };
-initPad({ state });      // a game controller, if one is picked up: its buttons press the keys below (gamepad.js)
+initPad({ state });
+if (TOUCH) initTouch({ state });      // the thumbs: a stick, swipes, a few buttons (touch.js)      // a game controller, if one is picked up: its buttons press the keys below (gamepad.js)
 const ambience = new Ambience();
 if (Q.get('dbg')) materials.global.uDebug.value = +Q.get('dbg');
 window.__c = { renderer, scene, camera, shadows, materials, post, sky, ATMOS, state, THREE, pace, gov: (b) => { if (b) { budget = b; govHold = 1; resize(); } return { budget, size: [post.w, post.h], canvas: [canvas.width, canvas.height], trying: govTry, wait: govWait, next: govNext, n: pace.n, R: pace.R, T: pace.T }; } };
 
 async function boot() {
-  const world = await loadWorld(scene, materials, shadows, (f) => { status('page.layingPct', { n: Math.round(f * 100) }); });
+  const world = await loadWorld(scene, materials, shadows, (f) => { status('page.layingPct', { n: Math.round(f * 100) }); }, { arena: !!daily });      // (a daily link: the Proving Ground's part with the first)
   state.world = world;
   if (!Q.get('cam')) status('page.lamps');
   sky.uniforms.tNoise = materials.global.tNoise;
@@ -121,7 +131,7 @@ async function boot() {
   player.place(sp[0], sp[1], sp[2], (sp[3] || 0) * Math.PI / 180, (sp[4] || 0) * Math.PI / 180);
   // the interface of the fight and the growth system
   state.icons = { get: async () => null };
-  initUI({ game, hud, bus, data: gameData, icons: state.icons, settings, canOpenMenu: () => state.started && !state.tour && hud.mode === 'explore' && !state.paused,
+  initUI({ game, hud, bus, data: gameData, icons: state.icons, settings, daily, snap: (f, o) => { state.snap = f; state.snapBare = !!(o && o.bare); }, canOpenMenu: () => !daily && state.started && !state.tour && hud.mode === 'explore' && !state.paused,
     onMenu: (open) => { state.menu = open; player.enabled = !open && state.started && !state.paused; player.keys.clear(); if (open && document.exitPointerLock) document.exitPointerLock(); },
     // the system menu (Esc): everything stops while it is open
     canSys: () => state.started && !state.tour && !Q.get('shot'),
@@ -129,7 +139,7 @@ async function boot() {
   state.uiReady = true;
   // the fight: the warden at the head of the bridge, the pilgrim's sword and shield
   const fight = Duel.create({ renderer, scene, camera, player, materials, shadows, post, world, ambience, state }).then((d) => {
-    state.duel = d; window.__c.duel = d; refreshIcons(); d.sfx.setVolume(settings.get('sfx')); d.shakeK = settings.get('shake'); if (!Q.get('fov')) d.setFov(settings.get('fov'));
+    state.duel = d; window.__c.duel = d; if (daily) daily.attach(d, bus); refreshIcons(); d.sfx.setVolume(settings.get('sfx')); d.shakeK = settings.get('shake'); if (!Q.get('fov')) d.setFov(settings.get('fov'));
     // the light the fight throws, and what its sparks need to know of the world
     if (d.sparks) { d.sparks.lights = state.lights = new ImpactLights(materials.global); d.sparks.env = materials.global; d.sparks.groundFn = (x, z, y) => d.groundY(x, z, y); window.__c.lights = state.lights; }
     return prewarm(d).catch((e) => console.warn('prewarm', e));
@@ -140,10 +150,10 @@ async function boot() {
   } else {
     // the gate opens once nothing in a fight will have to wait on the machine (or, failing that, after a quarter of a minute)
     await Promise.race([fight, new Promise((r) => setTimeout(r, 15000))]);
-    status('page.enter'); $('status').classList.add('ready'); $('veil').classList.add('dim');
+    status(daily ? 'daily.enter' : 'page.enter'); $('status').classList.add('ready'); $('veil').classList.add('dim');
     world.rest(camera);      // (a first visit began on the world's first part: the rest comes in now, in the background — world.js)
     // a pilgrim who has been here before is told where they left off (the save is kept by the browser)
-    { const b = game.blood, lv = game.level; if (b > 1 || lv > 1 || Object.keys(game.p.beaten || {}).length) { runSaid = { blood: b, level: lv }; $('run').textContent = t('page.run', runSaid); } }
+    if (!daily) { const b = game.blood, lv = game.level; if (b > 1 || lv > 1 || Object.keys(game.p.beaten || {}).length) { runSaid = { blood: b, level: lv }; $('run').textContent = t('page.run', runSaid); } }
     addEventListener('pointerdown', () => start(false), { once: true });
     state.begin = () => start(false);      // (or a controller's A / Menu: gamepad.js — the pointer is not needed for one)
   }
@@ -182,7 +192,7 @@ async function prewarm(d) {
 function start(quiet) {
   if (state.started) return; state.started = true;
   $('title').classList.add('gone'); $('veil').classList.remove('dim'); $('veil').classList.add('lift');
-  if (!quiet && state.duel && !Q.get('enc') && !Q.get('cam')) state.duel.resume();      // (back where the pilgrim last stood in this run, if that ground still holds: duel.js resume)
+  if (!quiet && state.duel && !Q.get('enc') && !Q.get('cam') && !daily) state.duel.resume();      // (back where the pilgrim last stood in this run, if that ground still holds: duel.js resume)
   state.player.enabled = true;
   if (!Q.get('mute')) { ambience.setVolume(settings.get('volume'), settings.get('ambience')); ambience.start(); }
   if (!quiet) { $('hint').classList.add('show'); setTimeout(() => $('hint').classList.remove('show'), 9000); }
@@ -251,7 +261,7 @@ addEventListener('keydown', (e) => {
 settings.on((k, v) => {
   if (k === 'volume' || k === 'ambience') ambience.setVolume(settings.get('volume'), settings.get('ambience'));
   else if (k === 'sfx') { if (state.duel) state.duel.sfx.setVolume(v); }
-  else if (k === 'quality') { if (!Q.get('px')) { fixed = QUALITY[v] || 0; PXMAX = fixed || 1.75e6; budget = PXMAX; govHold = 2; govTry = 0; resize(); } if (!Q.get('tex')) materials.setTexTier(texTierOf(v)); if (!Q.has('lean')) { autoLean = 0; setLean(leanOf(v)); } }
+  else if (k === 'quality') { if (!Q.get('px')) { fixed = QUALITY[v] || 0; PXMAX = fixed || (TOUCH ? 1.0e6 : 1.75e6); budget = PXMAX; govHold = 2; govTry = 0; resize(); } if (!Q.get('tex')) materials.setTexTier(texTierOf(v)); if (!Q.has('lean')) { autoLean = 0; setLean(leanOf(v)); } }
   else if (k === 'sens') { if (state.player) state.player.sens = v; }
   else if (k === 'fov') { camera.fov = v; camera.updateProjectionMatrix(); if (state.duel) { state.duel.setFov(v); state.duel.fovBase = null; } }      // (seen at once behind the menu; the fight eases to its own, a little wider, from there)
   else if (k === 'shake') { if (state.duel) state.duel.shakeK = v; }
@@ -265,7 +275,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   if (now !== undefined && !pace.tick(now)) return;        // (a refresh the pacing leaves out)
   const raw = clock.getDelta(), dt = Math.min(raw, 0.05); state.time += dt;
-  pollPad(dt);      // a controller's buttons become keys before anything this frame reads them (and work the menus while paused)
+  pollPad(dt); pollTouch(dt);      // a controller's buttons become keys before anything this frame reads them (and work the menus while paused)
   // Keep it fluid: trade resolution for frame rate when the machine falls behind, and take it back when there is room.
   // On a display the frames are locked to, "room" cannot be read off the clock (a frame that takes half the time
   // still comes when the display refreshes), so it is tried: after a clean stretch the size goes up one step, and
@@ -290,6 +300,7 @@ function frame(now) {
   if (state.player && live) { if (state.tour) tourStep(dt); else state.player.update(dt); }
   camera.updateMatrixWorld(true);
   if (state.duel && live) state.duel.update(dt);
+  if (daily && state.duel) daily.update();
   if (state.started && state.world && live) { places(dt); surroundings(dt); }
   if (state.fx) state.fx.update(state.time);
   if (state.mood) state.mood.update(dt);
@@ -307,9 +318,11 @@ function frame(now) {
   if (state.world) { const cp = camera.position; drawN++; for (const o of state.world.group.children) { const c = o.geometry.boundingSphere, d = cp.distanceTo(c.center) - c.radius, u = o.material.userData; o.userData.d = d; if (cull) o.visible = c.radius > d * cull; if (u.nf !== drawN) { u.nf = drawN; u.near = d; } else if (d < u.near) u.near = d; } }
   if (state.world && (!lean || frameNo % lean.shadowEvery === 0 || shadows.farDirty)) shadows.update(camera);
   post.shafts = !!state.world && !(lean && !lean.shafts);      // (before the world is there the shadow maps have never been drawn, and the shaft pass may not sample them)
+  const bare = state.snap && state.snapBare && state.duel && state.duel.vm.visible; if (bare) state.duel.vm.root.visible = false;      // (a picture of the place and the foe, without the pilgrim's own arm)
   renderer.setRenderTarget(post.rtScene); renderer.clear();
   renderer.render(scene, camera);
   post.render(camera, dt, state.time);
+  if (state.snap) { const f = state.snap; state.snap = null; try { f(canvas); } catch (e) { console.warn('snap', e); } if (bare) state.duel.vm.root.visible = true; }      // (this very frame, as drawn: a picture for a share — ui.js)
   if (Q.get('debug') || Q.get('shot') || settings.get('debug')) {
     fpsN++; fpsT += dt; if (fpsT > 0.5) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; }
     const p = camera.position, pl = state.player;

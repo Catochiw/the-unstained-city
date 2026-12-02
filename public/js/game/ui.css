@@ -722,3 +722,290 @@ html[data-lang="ru"] body { font-family: "Iowan Old Style", "UI Serif", "PT Seri
    attribute comes to in a fight, and the names of the settings */
 #ui[data-script="latin"] .u-attr .de i { white-space: normal; line-height: 1.35; }
 #ui[data-script="latin"] .u-sys .row .nm { white-space: normal; line-height: 1.3; }
+/* ───────────────────────────────── the daily challenge: what the day is (over the title), its clock, how a try went */
+#ui .u-daily { position: absolute; inset: 0; display: none; justify-content: center; align-items: center; pointer-events: none; z-index: 40; }
+#ui .u-daily.on { display: flex; }
+#ui .u-daily.intro { align-items: flex-end; padding-bottom: max(4vh, 22px); }
+#ui .u-daily.result { pointer-events: auto; background: radial-gradient(ellipse at center, rgba(6, 5, 4, 0.66), rgba(6, 5, 4, 0.9)); }
+#ui .u-daily .card { pointer-events: auto; width: min(560px, 92vw); max-height: calc(100vh - 24px); overflow-y: auto; scrollbar-width: none; padding: 18px 28px 16px; text-align: center; color: var(--paper); background: rgba(12, 10, 8, 0.86); border: 1px solid var(--hair); box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55); }
+#ui .u-daily .card > .sc { font-size: 10.5px; letter-spacing: 0.32em; color: var(--gold); }
+#ui .u-daily .card h2 { margin: 6px 0 10px; font-weight: 400; font-size: 24px; letter-spacing: 0.24em; }
+#ui .u-daily .foe { display: inline-flex; align-items: center; gap: 12px; text-align: left; margin-bottom: 10px; }
+#ui .u-daily .foe .nm { font-size: 18px; letter-spacing: 0.2em; } #ui .u-daily .foe .sc { margin-top: 3px; font-size: 10.5px; letter-spacing: 0.24em; color: var(--muted); }
+#ui .u-daily .rl { display: grid; gap: 3px; padding: 8px 0; border-top: 1px solid var(--hair-f); border-bottom: 1px solid var(--hair-f); }
+#ui .u-daily .rl .k, #ui .u-daily .gk { font-size: 10px; letter-spacing: 0.3em; color: var(--dim); }
+#ui .u-daily .rl b { font-weight: 400; font-size: 16px; letter-spacing: 0.2em; color: var(--gold-b); }
+#ui .u-daily .rl .h { font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+#ui .u-daily .gk { margin-top: 10px; }
+#ui .u-daily .gear { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 7px; }
+#ui .u-daily .gear .gi { display: grid; justify-items: center; align-content: start; gap: 5px; font-size: 11px; line-height: 1.25; color: var(--muted); }
+#ui .u-daily .gear .u-ico { width: 44px; height: 44px; }
+#ui .u-daily .vs { margin-top: 10px; font-size: 13px; letter-spacing: 0.06em; color: var(--gold-b); }
+#ui .u-daily .done { margin-top: 7px; font-size: 12px; letter-spacing: 0.14em; color: var(--muted); }
+#ui .u-daily .who { font-size: 12.5px; letter-spacing: 0.14em; color: var(--muted); }
+#ui .u-daily .big { margin: 8px 0 2px; } #ui .u-daily .big .num { font-size: 42px; letter-spacing: 0.04em; }
+#ui .u-daily .big small { display: block; margin-top: 1px; font-size: 11px; letter-spacing: 0.24em; color: var(--dim); }
+#ui .u-daily .res.lost h2 { color: #dba692; }
+#ui .u-daily .nums { margin-top: 5px; font-size: 12.5px; letter-spacing: 0.05em; color: var(--muted); }
+#ui .u-daily .strip { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 290px; margin: 11px auto 3px; }
+#ui .u-daily .strip i { width: 14px; height: 14px; border-radius: 2px; background: #555; }
+#ui .u-daily .strip i.G { background: #e9c14a; } #ui .u-daily .strip i.P { background: #57b65b; } #ui .u-daily .strip i.D { background: #4a8fe0; } #ui .u-daily .strip i.B { background: #d8d2c4; } #ui .u-daily .strip i.H { background: #d0453a; }
+#ui .u-daily .rw { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 14px; margin-top: 11px; padding: 7px 0; border-top: 1px solid var(--hair-f); border-bottom: 1px solid var(--hair-f); font-size: 12.5px; }
+#ui .u-daily .rw b { font-weight: 400; letter-spacing: 0.2em; color: var(--gold-b); } #ui .u-daily .rw .it { display: inline-flex; align-items: center; gap: 6px; } #ui .u-daily .rw .u-ico { width: 30px; height: 30px; }
+#ui .u-daily .streak { margin-top: 8px; font-size: 11.5px; letter-spacing: 0.12em; color: var(--dim); }
+#ui .u-daily .acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
+#ui .u-daily .acts .u-btn, #ui .u-daily .acts2 .u-go { cursor: pointer; }
+#ui .u-daily .acts2 { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 24px; margin-top: 12px; }
+#ui .u-daily .acts2 .u-go { margin-top: 0; }
+#ui .u-daily .msg { min-height: 16px; margin-top: 7px; font-size: 12px; color: var(--gold-b); opacity: 0; }
+#ui .u-daily .msg.go, #ui .u-sys .supmsg.go { animation: u-dmsg 2.8s ease forwards; }
+@keyframes u-dmsg { 0% { opacity: 0; } 8%, 78% { opacity: 1; } 100% { opacity: 0.35; } }
+#ui .u-dclock { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: none; font-size: 15px; letter-spacing: 0.12em; color: var(--paper); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85); pointer-events: none; }
+#ui .u-dclock.on { display: block; } #ui .u-dclock.low { color: #f2907c; }
+#ui[data-mode="daily"] .u-corner { display: none; }
+#ui[data-script="latin"] .u-daily .card > .sc, #ui[data-script="latin"] .u-daily .gk, #ui[data-script="latin"] .u-daily .rl .k { text-transform: uppercase; font-size: 10px; letter-spacing: 0.16em; }
+#ui[data-script="latin"] .u-daily .card h2 { letter-spacing: 0.08em; } #ui[data-script="latin"] .u-daily .foe .nm, #ui[data-script="latin"] .u-daily .rl b { letter-spacing: 0.05em; }
+#ui[data-script="latin"] .u-daily .foe .sc, #ui[data-script="latin"] .u-daily .big small, #ui[data-script="latin"] .u-daily .rw b { text-transform: uppercase; letter-spacing: 0.14em; }
+#ui[data-script="latin"] .u-daily .who, #ui[data-script="latin"] .u-daily .streak, #ui[data-script="latin"] .u-daily .done { letter-spacing: 0.04em; }
+/* the system menu's page for the maker: buttons in a row, and a word typed in */
+#ui .u-sys .row.sup .opts b { cursor: pointer; }
+#ui .u-sys .ctl.code { display: flex; align-items: center; gap: 8px; }
+#ui .u-sys .ctl.code input { flex: 1; min-width: 0; padding: 4px 10px; background: rgba(0, 0, 0, 0.4); border: 1px solid var(--hair); color: var(--paper); font: inherit; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; outline: none; }
+#ui .u-sys .ctl.code input::placeholder { color: var(--dim); text-transform: none; letter-spacing: 0.04em; }
+#ui .u-sys .ctl.code input:focus { border-color: var(--gold); }
+#ui .u-sys .ctl.code b { cursor: pointer; white-space: nowrap; padding: 3px 10px; font-size: 13px; letter-spacing: 0.12em; border: 1px solid var(--hair); color: var(--paper); font-weight: 400; }
+#ui .u-sys .supmsg { min-height: 18px; padding: 2px 18px 0; font-size: 12.5px; color: var(--gold-b); }
+/* a victory worth telling of */
+#ui .u-tally .u-share { display: flex; justify-content: center; margin-top: 10px; } #ui .u-tally .u-share .u-btn { cursor: pointer; }
+/* a short window: the day's card draws in (the title above it is smaller in the daily challenge: style.css) */
+@media (max-height: 760px) {
+  #ui .u-daily .card { padding: 12px 22px 12px; } #ui .u-daily .card h2 { font-size: 20px; margin: 3px 0 7px; }
+  #ui .u-daily .foe { margin-bottom: 6px; } #ui .u-daily .foe .nm { font-size: 16px; } #ui .u-daily .rl { padding: 6px 0; } #ui .u-daily .rl b { font-size: 14.5px; }
+  #ui .u-daily .gk { margin-top: 7px; } #ui .u-daily .gear { margin-top: 5px; gap: 6px; } #ui .u-daily .gear .u-ico { width: 36px; height: 36px; } #ui .u-daily .gear .gi { font-size: 10.5px; }
+  #ui .u-daily .big .num { font-size: 34px; } #ui .u-daily .acts { margin-top: 10px; } #ui .u-daily .acts2 { margin-top: 9px; }
+}
+/* the maker's rows: the name and its line take what the buttons leave, and the buttons wrap rather than run under the words */
+#ui .u-sys .row.sup { grid-template-columns: minmax(0, 1fr) auto; }
+#ui .u-sys .row.sup .opts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 360px; }
+#ui .u-sys .row.sup .ctl.code { width: min(300px, 42vw); }
+/* ───────────────────────────────── the two badges at the top left: the daily challenge (C) and the maker (P) */
+#ui .u-badges { position: absolute; left: 26px; top: 22px; display: flex; flex-direction: column; gap: 9px; opacity: 0; pointer-events: none; transition: opacity 1.2s ease, transform 0.6s ease; text-shadow: var(--shade); }
+#ui .u-badges.on { opacity: 1; pointer-events: auto; }
+#ui .u-life.on ~ .u-badges { transform: translateY(52px); }
+#ui .u-badges .bd { display: grid; grid-template-columns: 30px auto auto; align-items: center; gap: 11px; cursor: pointer; }
+#ui .u-badges .ic { position: relative; display: grid; place-items: center; width: 30px; height: 30px; }
+#ui .u-badges .ic::before { content: ""; position: absolute; inset: 5px; border: 1px solid rgba(216, 197, 151, 0.7); transform: rotate(45deg); background: rgba(12, 10, 8, 0.45); }
+#ui .u-badges .ic svg.g { position: relative; font-size: 15px; color: var(--gold-b); }
+#ui .u-badges .bd.daily:not(.done) .ic::after { content: ""; position: absolute; right: 1px; top: 1px; width: 7px; height: 7px; border-radius: 50%; background: #e9c14a; box-shadow: 0 0 6px rgba(233, 193, 74, 0.9); animation: u-dot 2.4s ease-in-out infinite; }
+@keyframes u-dot { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+#ui .u-badges .t { display: grid; gap: 2px; } #ui .u-badges .t b { font-weight: 400; font-size: 13px; letter-spacing: 0.3em; color: var(--paper); }
+#ui .u-badges .t em { font-style: normal; font-size: 10.5px; letter-spacing: 0.14em; color: #b9b0a0; white-space: nowrap; }
+#ui .u-badges .bd.done .t em { color: var(--gold); }
+#ui .u-badges .kc { opacity: 0.75; } #ui .u-badges .bd:hover .t b { color: var(--gold-b); } #ui .u-badges .bd:hover .ic::before { border-color: var(--gold-b); }
+#ui[data-script="latin"] .u-badges .t b { text-transform: uppercase; font-size: 11.5px; letter-spacing: 0.16em; } #ui[data-script="latin"] .u-badges .t em { letter-spacing: 0.03em; }
+/* ───────────────────────────────── the page of the daily challenge: today, the last four weeks, its pieces */
+#ui .u-sys .panel.dailyhub { width: min(980px, 94vw); }
+#ui .u-sys .panel.dailyhub .ttl { margin-bottom: 14px; } #ui .u-sys .panel.dailyhub .ttl h2 { font-size: 26px; }
+#ui .u-sys .dh { display: grid; grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr); gap: 28px; text-align: left; overflow-y: auto; scrollbar-width: none; }
+#ui .u-sys .dh .k { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 10.5px; letter-spacing: 0.3em; color: var(--gold); margin: 14px 0 8px; } #ui .u-sys .dh .k:first-child { margin-top: 0; }
+#ui .u-sys .dh .k .v { letter-spacing: 0.08em; color: var(--muted); font-size: 12px; }
+#ui .u-sys .dh .today { padding: 16px 20px 18px; border: 1px solid var(--hair); background: rgba(216, 197, 151, 0.04); }
+#ui .u-sys .dh .foe { display: flex; align-items: center; gap: 12px; margin-top: 4px; } #ui .u-sys .dh .foe .nm { font-size: 19px; letter-spacing: 0.2em; color: var(--paper); } #ui .u-sys .dh .foe .sc { margin-top: 3px; font-size: 10.5px; letter-spacing: 0.22em; color: var(--muted); }
+#ui .u-sys .dh .rl { display: grid; gap: 3px; margin-top: 12px; padding: 9px 0; border-top: 1px solid var(--hair-f); border-bottom: 1px solid var(--hair-f); }
+#ui .u-sys .dh .rl b { font-weight: 400; font-size: 15px; letter-spacing: 0.2em; color: var(--gold-b); } #ui .u-sys .dh .rl span { font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+#ui .u-sys .dh .gear { display: flex; gap: 8px; margin-top: 12px; } #ui .u-sys .dh .gear .u-ico { width: 42px; height: 42px; }
+#ui .u-sys .dh .st { margin: 12px 0 14px; font-size: 12.5px; letter-spacing: 0.08em; color: var(--muted); } #ui .u-sys .dh .st.won { color: var(--gold-b); }
+#ui .u-sys .dh .today .u-btn { cursor: pointer; }
+#ui .u-sys .dh .cal .wd, #ui .u-sys .dh .cal .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+#ui .u-sys .dh .cal .wd span { text-align: center; font-size: 10px; letter-spacing: 0.1em; color: var(--dim); padding-bottom: 3px; }
+#ui .u-sys .dh .cal i { position: relative; display: grid; place-items: center; height: 30px; font-style: normal; border: 1px solid var(--hair-f); background: rgba(0, 0, 0, 0.18); cursor: pointer; transition: border-color 0.2s ease; }
+#ui .u-sys .dh .cal i .num { font-size: 12px; color: var(--muted); }
+#ui .u-sys .dh .cal i.off { cursor: default; opacity: 0.28; } #ui .u-sys .dh .cal i:not(.off):hover { border-color: var(--gold); }
+#ui .u-sys .dh .cal i.won { border-color: rgba(233, 193, 74, 0.7); background: rgba(233, 193, 74, 0.16); } #ui .u-sys .dh .cal i.won .num { color: var(--gold-b); }
+#ui .u-sys .dh .cal i.won::after { content: ""; position: absolute; right: 3px; top: 3px; width: 5px; height: 5px; background: #e9c14a; transform: rotate(45deg); }
+#ui .u-sys .dh .cal i.tried { border-color: rgba(212, 73, 60, 0.55); background: rgba(212, 73, 60, 0.1); }
+#ui .u-sys .dh .cal i.today { outline: 1px solid var(--paper); outline-offset: 2px; }
+#ui .u-sys .dh .lg { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 8px; font-size: 11px; color: var(--dim); }
+#ui .u-sys .dh .lg span { display: inline-flex; align-items: center; gap: 6px; } #ui .u-sys .dh .lg i { width: 10px; height: 10px; border: 1px solid var(--hair-f); }
+#ui .u-sys .dh .lg i.won { border-color: rgba(233, 193, 74, 0.7); background: rgba(233, 193, 74, 0.3); } #ui .u-sys .dh .lg i.tried { border-color: rgba(212, 73, 60, 0.6); background: rgba(212, 73, 60, 0.2); }
+#ui .u-sys .dh .lg .hint { margin-left: auto; font-style: italic; }
+#ui .u-sys .dh .pcs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+#ui .u-sys .dh .pc { position: relative; display: grid; grid-template-columns: 38px minmax(0, 1fr); align-items: center; gap: 10px; padding: 7px 10px 7px 7px; border: 1px solid var(--hair-f); background: rgba(0, 0, 0, 0.18); }
+#ui .u-sys .dh .pc .u-ico { width: 38px; height: 38px; filter: grayscale(0.85) brightness(0.6); } #ui .u-sys .dh .pc.got .u-ico { filter: none; }
+#ui .u-sys .dh .pc .nm { font-size: 13px; letter-spacing: 0.08em; color: var(--muted); } #ui .u-sys .dh .pc.got .nm { color: var(--paper); }
+#ui .u-sys .dh .pc .sc { margin-top: 2px; font-size: 10.5px; line-height: 1.35; letter-spacing: 0.04em; color: var(--dim); } #ui .u-sys .dh .pc.got .sc { color: var(--gold); }
+#ui .u-sys .dh .pc.got { border-color: rgba(233, 193, 74, 0.45); }
+#ui .u-sys .dh .pc .ck { position: absolute; right: 7px; top: 7px; width: 7px; height: 7px; background: #e9c14a; transform: rotate(45deg); }
+#ui[data-script="latin"] .u-sys .dh .k { text-transform: uppercase; letter-spacing: 0.15em; } #ui[data-script="latin"] .u-sys .dh .k .v { text-transform: none; letter-spacing: 0.02em; }
+#ui[data-script="latin"] .u-sys .dh .foe .nm, #ui[data-script="latin"] .u-sys .dh .rl b { letter-spacing: 0.05em; } #ui[data-script="latin"] .u-sys .dh .foe .sc { text-transform: uppercase; letter-spacing: 0.14em; }
+#ui[data-script="latin"] .u-sys .dh .pc .nm { letter-spacing: 0.02em; }
+@media (max-width: 860px) { #ui .u-sys .dh { grid-template-columns: 1fr; } }
+@media (max-height: 760px) { #ui .u-sys .panel.dailyhub .ttl { margin-bottom: 8px; } #ui .u-sys .panel.dailyhub .ttl h2 { font-size: 21px; } #ui .u-sys .dh .today { padding: 12px 16px; } #ui .u-sys .dh .cal i { height: 25px; } #ui .u-sys .dh .k { margin: 10px 0 6px; } #ui .u-sys .dh .gear .u-ico { width: 36px; height: 36px; } }
+/* ───────────────────────────────── a try's result: the share card is the picture, what it does not say beside it */
+#ui .u-daily .res2 { pointer-events: auto; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(250px, 1fr); align-items: center; gap: 30px; width: min(1220px, 94vw); max-height: calc(100vh - 32px); }
+#ui .u-daily .res2 .pic { position: relative; aspect-ratio: 16 / 9; border: 1px solid rgba(216, 197, 151, 0.55); box-shadow: 0 24px 80px rgba(0, 0, 0, 0.7), 0 0 0 6px rgba(12, 10, 8, 0.6); background: #0d0b09; overflow: hidden; }
+#ui .u-daily .res2 .pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.02); transition: opacity 0.8s ease, transform 1.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+#ui .u-daily .res2 .pic.ready img { opacity: 1; transform: none; }
+#ui .u-daily .res2 .pic .wait { position: absolute; inset: 0; display: grid; place-items: center; transition: opacity 0.6s ease; } #ui .u-daily .res2 .pic.ready .wait { opacity: 0; }
+#ui .u-daily .res2 .pic .wait i { width: 14px; height: 14px; border: 1px solid var(--gold); transform: rotate(45deg); animation: u-wait 1.2s ease-in-out infinite; }
+@keyframes u-wait { 0%, 100% { opacity: 0.25; transform: rotate(45deg) scale(0.8); } 50% { opacity: 1; transform: rotate(45deg) scale(1.1); } }
+#ui .u-daily .res2 .side { display: flex; flex-direction: column; align-items: flex-start; text-align: left; min-width: 0; }
+#ui .u-daily .res2 .side > .sc { font-size: 10.5px; letter-spacing: 0.32em; color: var(--gold); }
+#ui .u-daily .res2 .side .rule { width: 56px; height: 1px; margin: 12px 0 10px; background: linear-gradient(90deg, var(--gold), rgba(216, 197, 151, 0)); }
+#ui .u-daily .res2 .side h2 { margin: 0; font-weight: 400; font-size: 40px; letter-spacing: 0.3em; color: var(--gold-b); text-shadow: 0 0 24px rgba(233, 193, 74, 0.25); }
+#ui .u-daily .res2.lost .side h2 { color: #e2a691; text-shadow: none; }
+#ui .u-daily .res2 .big { display: flex; align-items: baseline; gap: 12px; margin: 8px 0 2px; } #ui .u-daily .res2 .big .num { font-size: 46px; color: var(--paper); } #ui .u-daily .res2 .big small { margin: 0; }
+#ui .u-daily .res2 .vs { margin-top: 2px; } #ui .u-daily .res2 .nums { margin-top: 6px; line-height: 1.5; }
+#ui .u-daily .res2 .rw { justify-content: flex-start; width: 100%; margin-top: 14px; } #ui .u-daily .res2 .rw .g { display: inline-flex; align-items: center; gap: 6px; } #ui .u-daily .res2 .rw .g svg.g { color: var(--gold); font-size: 14px; }
+#ui .u-daily .res2 .streak { margin-top: 10px; }
+#ui .u-daily .res2 .acts { justify-content: flex-start; margin-top: 18px; } #ui .u-daily .res2 .acts.small { margin-top: 8px; } #ui .u-daily .res2 .acts.small .u-btn { height: 30px; font-size: 12.5px; }
+#ui .u-daily .res2 .msg { min-height: 18px; margin-top: 8px; text-align: left; }
+#ui .u-daily .res2 .acts2 { justify-content: flex-start; margin-top: 8px; padding-top: 14px; border-top: 1px solid var(--hair-f); width: 100%; }
+#ui[data-script="latin"] .u-daily .res2 .side > .sc { text-transform: uppercase; letter-spacing: 0.16em; } #ui[data-script="latin"] .u-daily .res2 .side h2 { text-transform: uppercase; letter-spacing: 0.16em; font-size: 34px; }
+@media (max-width: 860px) { #ui .u-daily .res2 { grid-template-columns: 1fr; gap: 16px; overflow-y: auto; } #ui .u-daily .res2 .pic { max-width: 560px; } }
+@media (max-height: 760px) { #ui .u-daily .res2 { gap: 22px; } #ui .u-daily .res2 .side h2 { font-size: 32px; } #ui .u-daily .res2 .big .num { font-size: 38px; } #ui .u-daily .res2 .acts { margin-top: 12px; } }
+#ui .u-sys .dh .pc .nm, #ui .u-sys .dh .pc .sc { white-space: normal; overflow-wrap: anywhere; } #ui .u-sys .dh .pc { align-items: start; } #ui .u-sys .dh .pc .u-ico { align-self: center; }
+#ui .u-sys .dh .pcs { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+#ui .u-sys .dh .today .u-btn { height: auto; min-height: 34px; max-width: 100%; padding-top: 6px; padding-bottom: 6px; line-height: 1.3; white-space: normal; text-align: left; }
+#ui[data-script="latin"] .u-sys .dh .pc .sc, #ui[data-script="latin"] .u-sys .dh .st, #ui[data-script="latin"] .u-sys .dh .lg { text-transform: none; letter-spacing: 0.02em; }
+
+/* chosen with the keys (ui.js navKey: arrows or W A S D, Enter takes it; the pointer passing over one chooses it too) */
+#ui .u-btn.navon { border-color: var(--gold-b); background: rgba(216, 197, 151, 0.22); color: var(--paper); box-shadow: 0 0 0 1px rgba(233, 193, 74, 0.32), 0 0 18px rgba(233, 193, 74, 0.16); }
+#ui .u-btn.second.navon { color: var(--paper); }
+#ui .u-sys .opts b.navon, #ui .u-sys .ctl.code b.navon { border-color: var(--gold-b); color: var(--paper); background: rgba(216, 197, 151, 0.16); }
+#ui .u-sys .ctl.code input.navon { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(233, 193, 74, 0.25); }
+#ui .u-sys .dh .cal i.navon { border-color: var(--gold-b); box-shadow: inset 0 0 0 1px var(--gold-b), 0 0 12px rgba(233, 193, 74, 0.22); }
+#ui .u-sys .dh .cal i.navon .num { color: var(--paper); }
+#ui .u-tally .u-share.navon .u-btn { border-color: var(--gold-b); background: rgba(216, 197, 151, 0.22); color: var(--paper); box-shadow: 0 0 0 1px rgba(233, 193, 74, 0.32); }
+#ui .u-go.in[data-nav]:not(.navon) { opacity: 0.42; } #ui .u-go.in[data-nav]:not(.navon) > .kc { animation: none; visibility: hidden; }
+#ui .u-daily .res2 .acts2 { gap: 8px; }
+#ui .u-daily .res2 .acts2 .u-btn { cursor: pointer; }
+#ui .u-daily .foot { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 14px; font-size: 10.5px; letter-spacing: 0.2em; color: var(--dim); }
+#ui .u-daily .foot > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+#ui .u-daily .foot .kc { height: 17px; min-width: 17px; font-size: 10px; padding: 0 4px; }
+#ui[data-script="latin"] .u-daily .foot { text-transform: uppercase; font-size: 10px; letter-spacing: 0.12em; }
+/* (the chosen one wears the same gold corners as a chosen row, so it never reads as merely the first of two bright buttons) */
+#ui .u-btn.navon, #ui .u-sys .opts b.navon, #ui .u-sys .ctl.code b.navon, #ui .u-sys .ctl.code input.navon { position: relative; }
+#ui .u-btn.navon::before, #ui .u-btn.navon::after, #ui .u-sys .opts b.navon::before, #ui .u-sys .opts b.navon::after, #ui .u-sys .ctl.code b.navon::before, #ui .u-sys .ctl.code b.navon::after { content: ""; position: absolute; width: 7px; height: 7px; border: solid var(--gold-b); pointer-events: none; }
+#ui .u-btn.navon::before, #ui .u-sys .opts b.navon::before, #ui .u-sys .ctl.code b.navon::before { left: -6px; top: -6px; border-width: 1.5px 0 0 1.5px; }
+#ui .u-btn.navon::after, #ui .u-sys .opts b.navon::after, #ui .u-sys .ctl.code b.navon::after { right: -6px; bottom: -6px; border-width: 0 1.5px 1.5px 0; }
+#ui .u-daily .res2 .u-btn:not(.navon), #ui .u-tally .u-share:not(.navon) .u-btn { box-shadow: none; }
+
+/* ── a phone or a tablet (html.touch; ../touch.js): no key caps, the thumbs' own buttons instead; what is within reach is pressed where its prompt shows */
+html.touch #ui .kc { display: none !important; }
+html.touch #ui .u-legend, html.touch #ui .u-foot .ks, html.touch #ui .u-daily .foot { display: none !important; }
+html.touch #ui .u-sys .foot > span:not([data-back]) { display: none; }
+html.touch #ui .u-sys .foot [data-back] { cursor: pointer; padding: 6px 16px; border: 1px solid var(--hair); }
+html.touch #ui .u-prompt { pointer-events: auto; cursor: pointer; border: 1px solid var(--gold); background: rgba(14, 12, 9, 0.72); bottom: max(20px, env(safe-area-inset-bottom)); }
+html.touch #ui .u-prompt:active { background: rgba(216, 197, 151, 0.24); }
+html.touch #ui .u-badges { left: max(16px, env(safe-area-inset-left)); top: 14px; }
+html.touch #ui .u-badges .bd { padding-right: 10px; }
+html.touch #ui .u-sys .klist.tl > div { grid-template-columns: minmax(120px, 34%) minmax(0, 1fr); align-items: baseline; }
+html.touch #ui .u-sys .klist.tl .tg { font-weight: 400; color: var(--paper); letter-spacing: 0.12em; }
+html.touch #ui .u-acts { position: sticky; bottom: 0; z-index: 1; margin-top: auto; padding: 10px 0 4px; background: linear-gradient(rgba(15, 13, 10, 0), rgba(15, 13, 10, 0.99) 30%); }      /* (a phone: what to do with the piece stays in sight while its words scroll) */
+
+/* ════════════════════════════════════════════════════════════ phones ════════════════════════════════════════════════════════════
+   Held sideways (≤ 500 px tall) the height is what is short: the pack's five slots become a rail of icons down the left, its head
+   a slim line with the close in it and no foot, so the list and the piece get the whole height; the tally, the attributes, the
+   daily page and a try's result go side by side. Held upright (≤ 560 px wide): one column, each part scrolling on its own. */
+#ui .u-tally .c1, #ui .u-tally .c2 { display: contents; }
+#ui .u-head .close.hx { display: none; }
+@media (max-height: 500px) and (orientation: landscape) {
+  #ui .u-sheet { width: calc(100vw - 22px - env(safe-area-inset-left) - env(safe-area-inset-right)); height: calc(100vh - 12px); }
+  #ui .u-head { grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding-bottom: 6px; }
+  #ui .u-tabs { overflow-x: auto; scrollbar-width: none; } #ui .u-tabs::-webkit-scrollbar { display: none; }
+  #ui .u-tabs .tab { flex: none; font-size: 13.5px; padding: 3px 8px 5px 11px; letter-spacing: 0.32em; } #ui .u-tabs .tab.on::after { left: 10px; right: 10px; bottom: -1px; }
+  #ui .u-head .purse { font-size: 13.5px; gap: 9px; } #ui .u-head .purse .u-loz { transform: scale(0.82); }
+  #ui .u-head .close.hx { display: flex; padding: 4px 12px; border: 1px solid var(--hair); font-size: 11.5px; letter-spacing: 0.24em; color: var(--muted); }
+  #ui .u-foot { display: none; }
+  #ui .u-body { grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1.14fr); grid-template-rows: minmax(0, 1fr); gap: 0 12px; padding: 8px 0 4px; }
+  #ui .u-slots { grid-column: auto; flex-direction: column; gap: 3px; }
+  #ui .u-slot { flex: 1 1 0; min-height: 0; padding: 0; align-content: center; border-bottom: none; border-left: 1px solid var(--hair-f); }
+  #ui .u-slot.on { border-left-color: var(--gold); background: linear-gradient(90deg, rgba(216, 197, 151, 0.16), rgba(216, 197, 151, 0)); }
+  #ui .u-slot.on::before { left: -4px; top: 50%; bottom: auto; transform: translateY(-50%) rotate(45deg); }
+  #ui .u-slot .sl, #ui .u-slot .it, #ui .u-slot .n { display: none; }
+  #ui .u-slot svg.g { font-size: 22px; }
+  #ui .u-cap { padding-bottom: 5px; margin-bottom: 4px; font-size: 10px; }
+  #ui .u-row { grid-template-columns: 30px minmax(0, 1fr) auto; gap: 8px; padding: 4px 7px 4px 4px; } #ui .u-row .nm { font-size: 13px; } #ui .u-row .xp { margin-top: 4px; }
+  #ui .u-ico { width: 30px; height: 30px; } #ui .u-ico svg.g { font-size: 20px; }
+  #ui .u-detail { padding-left: 12px; }
+  #ui .u-pic { height: 66px; } #ui .u-pic .u-ico svg.g { font-size: 46px; }
+  #ui .u-detail h3 { font-size: 16.5px; margin-top: 6px; } #ui .u-detail .sub { margin-top: 3px; font-size: 8.5px; } #ui .u-detail .desc { font-size: 11.5px; line-height: 1.6; margin-top: 5px; }
+  #ui .u-rule { margin: 6px 0 5px; } #ui .u-lines { font-size: 12px; gap: 4px 8px; } #ui .u-lines .v { font-size: 13.5px; }
+  #ui .u-btn { height: 28px; font-size: 12.5px; }
+  /* the attributes: the pilgrim in a column on the left, the six beside it */
+  #ui .u-body.stats { grid-template-columns: minmax(170px, 0.42fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 0 14px; }
+  #ui .u-me { flex-direction: column; flex-wrap: nowrap; justify-content: center; gap: 4px; padding: 0 12px 0 0; border-bottom: none; border-right: 1px solid var(--hair-f); text-align: center; overflow-y: auto; scrollbar-width: none; }
+  #ui .u-me .u-loz.huge { width: 46px; height: 46px; } #ui .u-me .u-loz.huge b { font-size: 18px; }
+  #ui .u-me .col { width: 100%; min-width: 0; align-items: center; } #ui .u-me .lv { font-size: 14px; } #ui .u-me .u-bar { margin-top: 7px; } #ui .u-me .xpn { margin-top: 4px; font-size: 11px; }
+  #ui .u-me .pts { padding: 6px 0; margin-top: 6px; border-left: none; border-top: 1px solid var(--hair-f); border-bottom: 1px solid var(--hair-f); width: 100%; } #ui .u-me .pts b { font-size: 20px; }
+  #ui .u-me .rec { margin-top: 6px; gap: 14px; }
+  #ui .u-attrs { justify-content: flex-start; }
+  #ui .u-attr { padding: 6px 8px 6px 6px; gap: 4px 9px; } #ui .u-attr .nm { font-size: 13.5px; } #ui .u-attr .hp { font-size: 10px; margin-top: 2px; }
+  /* the tally of a victory: what the fight gave on the left, what it did for the pieces and the pilgrim on the right */
+  #ui .u-tally { width: min(860px, calc(100vw - 28px)); max-height: calc(100vh - 14px); display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); column-gap: 26px; align-items: center; }
+  #ui .u-tally .c1, #ui .u-tally .c2 { display: flex; flex-direction: column; min-width: 0; }
+  #ui .u-tally .top h2 { font-size: 30px; } #ui .u-tally .top .who { margin-top: 4px; font-size: 12px; } #ui .u-tally .rl { margin: 8px 0 6px; }
+  #ui .u-tally .ln { font-size: 12px; letter-spacing: 0.2em; padding: 1px 2px; } #ui .u-tally .ln .num { font-size: 14px; } #ui .u-tally .ln.sum .num { font-size: 18px; }
+  #ui .u-tally .bon.two { column-gap: 14px; }
+  #ui .u-tally .part { margin-top: 0; } #ui .u-tally .its { gap: 3px; margin-top: 6px; }
+  #ui .u-tally .itm { grid-template-columns: 26px 78px minmax(0, 1fr) 132px; gap: 8px; } #ui .u-tally .itm .u-ico { width: 26px; height: 26px; } #ui .u-tally .itm .nm { font-size: 12px; letter-spacing: 0.06em; }
+  #ui .u-tally .net { margin-top: 6px; } #ui .u-tally .lvl { margin-top: 6px; } #ui .u-tally .gains { margin-top: 6px; gap: 18px; } #ui .u-go { margin-top: 8px; }
+}
+@media (max-width: 560px) and (orientation: portrait) {
+  #ui .u-sheet { width: calc(100vw - 16px); height: calc(100vh - 14px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  #ui .u-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding-bottom: 8px; }
+  #ui .u-tabs { flex: 1 1 100%; overflow-x: auto; scrollbar-width: none; justify-content: space-between; } #ui .u-tabs::-webkit-scrollbar { display: none; }
+  #ui .u-tabs .tab { flex: none; font-size: 14px; padding: 3px 6px 6px 9px; letter-spacing: 0.28em; } #ui .u-tabs .tab.on::after { left: 8px; right: 8px; }
+  #ui .u-head .purse { font-size: 13.5px; gap: 9px; } #ui .u-head .purse .u-loz { transform: scale(0.82); }
+  #ui .u-head .close.hx { display: flex; margin-left: auto; padding: 4px 12px; border: 1px solid var(--hair); font-size: 11.5px; letter-spacing: 0.24em; color: var(--muted); }
+  #ui .u-foot { display: none; }
+  #ui .u-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 0.95fr) minmax(0, 1.05fr); gap: 8px; padding: 8px 0 4px; }
+  #ui .u-slots { grid-column: auto; }
+  #ui .u-slot { padding: 6px 2px 5px; } #ui .u-slot .sl { display: none; } #ui .u-slot .it { font-size: 10px; letter-spacing: 0.02em; } #ui .u-slot .n { display: none; }
+  #ui .u-row { grid-template-columns: 32px minmax(0, 1fr) auto; gap: 9px; padding: 5px 7px 5px 4px; }
+  #ui .u-ico { width: 32px; height: 32px; }
+  #ui .u-detail { padding: 8px 0 0; border-left: none; border-top: 1px solid var(--hair-f); }
+  #ui .u-pic { height: 78px; } #ui .u-pic .u-ico svg.g { font-size: 52px; }
+  #ui .u-detail h3 { font-size: 17px; margin-top: 7px; } #ui .u-detail .desc { font-size: 12px; }
+  #ui .u-body.stats { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); } #ui .u-attrs { justify-content: flex-start; }
+  #ui .u-me { gap: 4px 14px; padding-bottom: 8px; } #ui .u-me .col { min-width: 150px; } #ui .u-me .pts { padding-left: 12px; }
+  #ui .u-attr { grid-template-columns: 22px minmax(0, 1fr) 70px 30px; gap: 5px 8px; padding: 7px 6px; } #ui .u-attr .nm { font-size: 13.5px; letter-spacing: 0.2em; } #ui .u-attr .de b { font-size: 14px; }
+  #ui .u-tally { width: calc(100vw - 22px); }
+  #ui .u-tally .itm { grid-template-columns: 26px 70px minmax(0, 1fr) 112px; gap: 7px; } #ui .u-tally .itm .u-ico { width: 26px; height: 26px; } #ui .u-tally .itm .nm { font-size: 12px; letter-spacing: 0.04em; }
+  #ui .u-tally .ln { letter-spacing: 0.16em; } #ui .u-tally .part { letter-spacing: 0.16em; gap: 8px; white-space: normal; }
+}
+
+/* phones (continued): the menu's pages, the daily page, a try's result and its card; the thumbs' prompt clear of the thumbs */
+@media (max-height: 500px) and (orientation: landscape) {
+  #ui .u-sys .panel { max-height: calc(100vh - 14px); }
+  #ui .u-sys .ttl { margin-bottom: 10px; } #ui .u-sys .ttl .rule { display: none; } #ui .u-sys .ttl h2 { font-size: 20px; } #ui .u-sys .ttl .sc { margin-top: 5px; }
+  #ui .u-sys .foot { margin-top: 10px; } #ui .u-sys .row, #ui .u-sys .row.main { padding: 7px 18px; } #ui .u-sys .row.main .nm { font-size: 14.5px; } #ui .u-sys .rows { gap: 1px; }
+  #ui .u-sys .panel.dailyhub { width: calc(100vw - 24px); } #ui .u-sys .panel.dailyhub .ttl { margin-bottom: 8px; }
+  #ui .u-sys .dh { grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr); gap: 16px; }
+  #ui .u-sys .dh .today { padding: 10px 14px 12px; } #ui .u-sys .dh .foe .nm { font-size: 16px; } #ui .u-sys .dh .rl { margin-top: 8px; padding: 6px 0; }
+  #ui .u-sys .dh .gear { margin-top: 8px; gap: 6px; } #ui .u-sys .dh .gear .u-ico { width: 34px; height: 34px; } #ui .u-sys .dh .st { margin: 8px 0 10px; }
+  #ui .u-sys .dh .k { margin: 8px 0 5px; } #ui .u-sys .dh .cal .wd, #ui .u-sys .dh .cal .days { gap: 4px; } #ui .u-sys .dh .cal i { height: 24px; }
+  #ui .u-sys .dh .pc { padding: 5px 8px 5px 5px; gap: 8px; grid-template-columns: 30px minmax(0, 1fr); } #ui .u-sys .dh .pc .u-ico { width: 30px; height: 30px; }
+  #ui .u-daily .res2 { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; width: calc(100vw - 24px); max-height: calc(100vh - 12px); overflow-y: auto; align-items: center; }
+  #ui .u-daily .res2 .pic { max-width: none; } #ui .u-daily .res2 .side h2 { font-size: 26px; } #ui .u-daily .res2 .big .num { font-size: 30px; }
+  #ui .u-daily .res2 .acts { margin-top: 8px; gap: 6px; } #ui .u-daily .res2 .acts.small { margin-top: 6px; } #ui .u-daily .res2 .acts2 { margin-top: 6px; padding-top: 8px; }
+  #ui .u-daily .res2 .u-btn, #ui .u-daily .res2 .acts.small .u-btn { height: 27px; padding: 0 10px; font-size: 11.5px; letter-spacing: 0.16em; }
+  #ui .u-daily .res2 .side h2 { font-size: 22px; } #ui .u-daily .res2 .big .num { font-size: 27px; } #ui .u-daily .res2 .big { margin: 4px 0 0; }
+  #ui .u-daily .res2 .side .rule { margin: 6px 0 5px; } #ui .u-daily .res2 .rw { margin-top: 6px; } #ui .u-daily .res2 .streak { margin-top: 5px; } #ui .u-daily .res2 .msg { min-height: 0; margin-top: 4px; }
+}
+@media (max-width: 560px) and (orientation: portrait) {
+  #ui .u-sys .panel, #ui .u-sys .panel.keys, #ui .u-sys .panel.dailyhub { width: calc(100vw - 20px); max-height: calc(100vh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  #ui .u-sys .ttl { margin-bottom: 14px; } #ui .u-sys .ttl h2 { font-size: 22px; }
+  #ui .u-sys .row, #ui .u-sys .row.main { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; padding: 10px 12px; } #ui .u-sys .row .nm { white-space: normal; letter-spacing: 0.24em; } #ui .u-sys .row.main .nm { font-size: 15.5px; letter-spacing: 0.3em; }
+  #ui .u-sys .panel.settings .row { grid-template-columns: minmax(0, 1fr); gap: 6px; } #ui .u-sys .panel.settings .row .opts { justify-content: flex-start; flex-wrap: wrap; }
+  #ui .u-sys .row.sup { grid-template-columns: minmax(0, 1fr); } #ui .u-sys .row.sup .opts { justify-content: flex-start; flex-wrap: wrap; } #ui .u-sys .row.sup .ctl.code { width: 100%; }
+  #ui .u-sys .klist { grid-template-columns: 1fr; }
+  #ui .u-sys .dh { gap: 14px; } #ui .u-sys .dh .today { padding: 12px 14px 14px; } #ui .u-sys .dh .pcs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #ui .u-daily .res2 { width: calc(100vw - 20px); max-height: calc(100vh - 16px); gap: 12px; } #ui .u-daily .res2 .side h2 { font-size: 28px; }
+  html.touch #ui .u-prompt { bottom: calc(max(20px, env(safe-area-inset-bottom)) + 168px); min-width: 0; max-width: calc(100vw - 40px); padding: 8px 22px; }
+  /* the HUD upright: the corner's line on top, the two badges under it, notices lower still; the shield's gauge above the thumbs' buttons */
+  #ui .u-badges, html.touch #ui .u-badges { top: 52px; }
+  #ui .u-toasts { top: 146px; } #ui.duel .u-toasts { top: 150px; }
+  #ui .u-shield { bottom: calc(198px + env(safe-area-inset-bottom)); }
+}

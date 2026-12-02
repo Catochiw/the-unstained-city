@@ -6,6 +6,43 @@
 Versions read MAJOR.MINOR.PATCH ([Semantic Versioning](https://semver.org/)): a fix bumps the patch, new content the minor;
 1.0.0 is kept for the finished game. While it is 0.x, the rules and the save format may still change.
 
+## [0.2.0] — 2026-12-02 · 每日挑战、手机版与分享 · Daily challenge, phones and sharing
+
+**中文**
+- **每日挑战**：每天一场，所有人都一样。日期决定对手、它的阶数、你固定穿的五件装备和点数，以及一条「今日规则」（八种：满怒开局、法力充盈、宽厚、嗜血、破绽、身轻、限时、背水）。
+  一周里越往后越难：周一 2 阶，周日 6 阶；装备按对手配好，大约三十刀打倒它、挨七八下才倒。不需要服务器，链接里带着日期，发出去对方打的就是同一关。
+  挑战时你自己的存档放在一边不动；每天第一次通关，给你自己的行囊加金币（按你现在的轮回算），通关满 1、5、15 天各得一件只在这里给的装备（打卡、全勤、爆肝）。
+- **一键分享**：结算画面一个按钮把战报发出去：一行行文字加一排彩色方块（金：完美招架，绿：招架，蓝：闪避，白：格挡，红：挨打），附上带你用时的链接；朋友打开会看到「有人用 1:42 打赢了这一关。你呢？」。
+  也可以直接发到 X，或只复制链接。打倒王或隐藏首领时，结算里也能分享这场胜利。
+- **试炼场**：每日挑战在一个专门的场地里打，不在主线的路上：城塞西边海里一座孤立的岩柱，顶上是一圈哥特尖拱回廊、八尊冠军骑士像、火盆和旗帜，地面是沙特尔式的十一圈迷宫，对手站在中心的白色玫瑰上；西面的「日门」正对夕阳（蚀夜里是黑日），敞开的一面对着王座厅。
+  从望海台能远远看见它，但走不过去。只有每日挑战的链接会先下载它，主线的首次下载不变。
+- **战报图片**：结算画面的主角是一张自动生成的分享图（1200×675）：这一场里对手站定时的一帧（不带你自己的剑），配上金色细框、对手、阶数、今日规则、用时和一排菱形战报。
+  手机上可以直接分享图片；电脑上一键复制图片、保存图片，发到 X 时图片已在剪贴板，粘贴就能附上。
+- **支持作者**（Esc 菜单，或按 `P`）：分享游戏、在 X 上关注、打赏，以及输入口令领装备（关注不迷路、老板大气）。口令只以摘要存在代码里。
+- **入口**：走路时画面左上角两个标记——「每日挑战」（按 `C`，显示今天的对手，没打完时有个小金点）和「支持作者」（按 `P`）；标题画面下方「今日挑战」。
+- **每日挑战页**（`C`）：今天的一场（对手、规则、五件装备、开始按钮）、最近四周哪天通关 / 没打赢 / 没打（点哪天就补打哪天），以及五件特殊装备拿到了没有、还差几天、怎么领。
+- **手机和平板**：可以玩了，横着竖着拿都行。左边按住拖动是摇杆（推到边上就是疾行），右边拖动环顾；战斗中在右边划一下就是挥剑，迎着来剑的方向划就是招架；点「魔力」后划动画出符文。
+  右下角是闪避（朝摇杆的方向，不推摇杆就后撤）、举盾（按住）、怒击、魔力，右边还有行囊和菜单；眼前能做的事（开宝箱等）点屏幕下方的提示。手机上默认画质更省；行囊、商店、属性、结算在手机上换成紧凑的排版。
+- **键盘就能选**：每日挑战页、结算页、支持作者页和胜利后的分享，都能用方向键或 WASD 移动、Enter 确定；手柄的十字键同样可以。
+- **新网址 [unstained.io](https://unstained.io/)**：分享出去的链接和链接预览图都指向它。
+- 支持作者页接上了 [Ko-fi](https://ko-fi.com/xotox01) 打赏。
+- 十种语言都加上了新文字。
+
+**English**
+- **Daily challenge**: one fight a day, the same for everyone. The date decides the foe, its rank, the five pieces and points you fight with, and a rule of the day (eight of them). Harder towards the end of the week (rank 2 on Monday, 6 on Sunday); the gear is fitted to the foe. No server: the link carries the day. Your own save is set aside while you play; a day's first win adds gold to your own pack, and 1, 5 and 15 days won each give a piece found nowhere else.
+- **One-click sharing**: the result goes out as a few lines and a row of coloured squares (gold: perfect parry, green: parry, blue: dodge, white: block, red: struck), with a link that carries your time for a friend to beat. Or post it straight to X, or copy the link. Victories over the king or a hidden foe can be shared too.
+- **The Proving Ground**: the daily challenge is fought in a place of its own, off the road — a sea stack west of the citadel crowned by a ring of pointed Gothic arches, eight champions on shafts, braziers and banners, over an eleven-circuit Chartres labyrinth; the west arch is a sun gate, the open side faces the throne hall. Seen from the parvis, never reached on foot. Only a daily link downloads it first; the story's first download is unchanged.
+- **A share image**: the result screen is led by a generated card (1200×675): a frame of the fight with the foe on guard, a gold hairline frame, the foe, rank, rule, time and a row of lozenges. Share the image on phones; copy or save it on a computer — it is on the clipboard when the X post opens, so pasting attaches it.
+- **Support the maker** (Esc menu, or `P`): share the game, follow on X, tip, and type a word to receive a piece.
+- **Entry points**: two badges at the top left while walking — Daily Challenge (`C`, with today's foe and a small gold dot until it is won) and Support the Maker (`P`); a link under the title.
+- **The daily page** (`C`): today's fight with a start button, the last four weeks (won / tried / missed — pick a day to play it again), and the five special pieces: which you have, how many days are left, how to get the rest.
+- **Phones and tablets**: playable now, held either way. Drag on the left for a stick (push it to the rim to run), drag on the right to look; in a fight a swipe on the right is a cut, and a swipe against an incoming blow parries it; tap Magic, then swipe the rune.
+  Bottom right: dodge (the way the stick leans, else back), shield (hold), wrath, magic; on the right edge the pack and the menu; tap a prompt to do what it says (open a chest…). Lighter graphics by default on phones, and compact layouts for the pack, the shop, the attributes and the tally.
+- **Choose with the keys**: the daily page, a try's result, Support the Maker and the victory share move with the arrows or WASD and take Enter; a gamepad's d-pad works too.
+- **A new address, [unstained.io](https://unstained.io/)**: shared links and link previews point there.
+- [Ko-fi](https://ko-fi.com/xotox01) on the Support the Maker page.
+- New text in all ten languages.
+
 ## [0.1.0] — 2026-12-02 · 第一个公开版本 · First public release
 
 **中文**

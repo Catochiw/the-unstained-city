@@ -15,6 +15,7 @@
 
 import { HOMAGE } from './items-homage.js';
 import { BUILD_ITEMS } from './items-builds.js';
+import { EXTRA_ITEMS } from './items-extra.js';
 export const SLOTS = ['weapon', 'shield', 'helm', 'armor', 'ring'];
 export const SLOT_NAME = { weapon: '武器', shield: '盾', helm: '头盔', armor: '铠甲', ring: '戒指' };
 export const STATS = ['health', 'attack', 'shield', 'magic'];
@@ -781,6 +782,8 @@ export const ITEMS = [
   ...HOMAGE,
   // pieces made to work through other pieces: 易伤, 蓄势, critical hits that multiply, blows turned back (items-builds.js; builds.js)
   ...BUILD_ITEMS,
+  // never sold: given for days won in the daily challenge, and for a word (items-extra.js; daily.js, codes.js)
+  ...EXTRA_ITEMS,
 ];
 export const ITEM = Object.fromEntries(ITEMS.map((i) => [i.id, i]));
 
@@ -1020,3 +1023,12 @@ export const HIDDEN = [
   { id: 'h_equay', foe: 'tidepike', at: [-39.24, -68, 2.97], yaw: -149, up: 4, rest: [-56.98, -67.6, -26.52, -150.6] },           // the east quay's south end
   { id: 'h_crypt', foe: 'firstking', at: [-48, -16, -24], yaw: 90, up: 7, reward: ['w_firstking', 'h_firstking', 'a_firstking', 'r_firstking'], rest: [-38.5, -15.6, -22, 90] },   // the deep crypt
 ];
+
+/**
+ * The Proving Ground (试炼场, gen/level/arena.js): where the daily challenge is fought, on a sea stack off the west of the
+ * citadel that nobody reaches on foot. The day's foe keeps the heart of the labyrinth laid in its floor (at; yaw°: it faces
+ * the mouth); the pilgrim is set down at the mouth (stand: [x, y, z, yaw°], facing the foe, the citadel across the water
+ * behind it). clear: metres round `at` with nothing to catch a blow on — the floor is flat and free that far. Nothing of
+ * the story is there.
+ */
+export const ARENA = { id: 'arena', at: [-153.37, -4, 22.42], yaw: -57.3, stand: [-161.11, -3.6, 27.39, -57.3], clear: 10.8 };

@@ -39,7 +39,7 @@ const LAYOUT = {
   duel: [['Y', 'KeyI'], ['X', 'KeyJ'], ['B', 'KeyL'], ['A', 'KeyK'], ['UP', 'KeyI'], ['LEFT', 'KeyJ'], ['RIGHT', 'KeyL'], ['DOWN', 'KeyK'], ...PLAY],
   pack: [...NAV, ['A', 'Enter'], ['B', 'Escape'], ['X', 'KeyX'], ['LB', 'KeyQ'], ['RB', 'KeyE'], ['VIEW', 'Tab'], ['MENU', 'Escape']],
   sys: [...NAV, ['A', 'Enter'], ['B', 'Escape'], ['MENU', 'Escape']],
-  result: [['A', 'Enter'], ['Y', 'KeyR']],
+  result: [...NAV, ['A', 'Enter'], ['B', 'Escape'], ['Y', 'KeyR']],      // (a try's result, a victory worth telling of: their buttons are chosen like a menu's)
 };
 const PRESS = {}, CAP = {};       // place → { button: key code } (what a press sends) and { key code: button } (what a cap reads)
 for (const [w, list] of Object.entries(LAYOUT)) { PRESS[w] = Object.fromEntries(list); CAP[w] = {}; for (const [b, c] of list) if (!(c in CAP[w])) CAP[w][c] = b; }
@@ -98,7 +98,7 @@ export function pollPad(dt) {
   if (S.toast && st.uiReady) { bus.emit('toast', S.toast); S.toast = null; }      // (said once the interface is there to say it)
   if (!gp) return;
   const w = place(); if (w !== S.where) { if (w === 'result') S.calm = now + CALM * 1000; S.where = w; }
-  const play = w === 'walk' || w === 'duel', menu = w === 'pack' || w === 'sys';
+  const play = w === 'walk' || w === 'duel', menu = w === 'pack' || w === 'sys' || w === 'result';
   const ax = gp.axes || [], lx = ax[0] || 0, ly = ax[1] || 0, rx = ax[2] || 0, ry = ax[3] || 0, lm = Math.hypot(lx, ly), rm = Math.hypot(rx, ry);
   if (lm > 0.5 || rm > 0.5) use(true);
   // the left stick: the walk — how far it leans, and the keys of the way it leans (a quick step reads them) — or a choice in a menu

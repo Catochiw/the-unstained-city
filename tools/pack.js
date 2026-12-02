@@ -9,7 +9,8 @@
 //   node tools/pack.js --site=out/site  the folder a static host needs: the page, its scripts, three.js and the packed
 //                                       assets only (nothing is uploaded anywhere)
 //   --start=8 --part=6 --near=30        the world's parts: the start part about 8 MB (zipped), the rest about 6 MB each;
-//                                       everything within 30 m of the start goes in the start part (tools/pack-plan.js)
+//                                       everything within 30 m of the start goes in the start part (tools/pack-plan.js);
+//                                       the daily challenge's arena is a part of its own right after it (index: arenaPart)
 //   --light=linlog400                   how the baked light is kept: linlog400 (default: exact up to 256 of 65535, then within
 //                                       0.13 %), linlog600 (0.08 %), sqrt12 (√ to 12 bits), lossless
 //
@@ -125,21 +126,24 @@ function packWorld(index) {
   const bin = fs.readFileSync(path.join(A, 'world.bin')), buf = bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength);
   const stats = { idx: 0, pos: 0, uv: 0, nrm: 0, misc: 0, light: 0, dom: 0, posErr: 0, uvErr: 0, reps: 0 };
   // every chunk on its own first (what it costs zipped decides which part it can go in), then the parts in the order
-  // tools/pack-plan.js gives: the start part (what is seen and walked around the start), then outward
+  // tools/pack-plan.js gives: the start part (what is seen and walked around the start), the daily challenge's arena, then
+  // outward
   const enc = info.chunks.map((c) => { const out = new Out(); encodeChunk(out, buf, c, stats); return out.buffer(); });
   const bytes = enc.map((b) => zlib.gzipSync(b, { level: 1 }).length * 0.93);
   const plan = planWorld(info, buf, bytes, { near: +(args.near || 30), budget0: (+args.start || 8) * 1e6, budget: (+args.part || 6) * 1e6 }, log);
   const parts = plan.parts.map((list, i) => {
     const payload = Buffer.concat([Buffer.from(header()), ...list.map((ci) => enc[ci])]), w = writeOut(`world-${i}.gz`, payload);
     const near = Math.min(...list.map((ci) => plan.dist[ci])), far = Math.max(...list.map((ci) => plan.dist[ci]));
-    log(`  world-${i}.gz: ${list.length} chunks, ${near.toFixed(0)}–${far.toFixed(0)} m from the start, ${mb(w.raw)} → ${mb(w.size)}${i === 0 ? ' (the start part)' : ''}`);
+    log(`  world-${i}.gz: ${list.length} chunks, ${near.toFixed(0)}–${far.toFixed(0)} m from the start, ${mb(w.raw)} → ${mb(w.size)}${i === 0 ? ' (the start part)' : i === plan.arena ? ' (the daily challenge\'s arena)' : ''}`);
     return { ...w, chunks: list };
   });
   const total = parts.reduce((s, p) => s + p.size, 0);
   log(`world: ${info.chunks.length} chunks (${stats.reps} repeated vertices kept once), ${mb(bin.length)} → ${mb(total)} in ${parts.length} files · largest position error ${(stats.posErr * 1000).toFixed(3)} mm, uv ${stats.uvErr.toExponential(2)}`);
   log(`  the start part covers ${(plan.stats.titleCovered * 100).toFixed(1)} % of what the title screen sees of the world, ${(plan.stats.seenCovered * 100).toFixed(1)} % of what is seen from the start in any direction`);
+  if (plan.arena > 0) log(`  a story visit starts on world-0 (${mb(parts[0].size)}); a daily link on world-0 and world-${plan.arena} (${mb(parts[0].size + parts[plan.arena].size)}); a story visit takes world-${plan.arena} in the background just before world-${plan.arenaTurn}`);
   log(`  before zipping: index ${mb(stats.idx)}, position ${mb(stats.pos)}, uv ${mb(stats.uv)}, normal ${mb(stats.nrm)}, misc ${mb(stats.misc)}, light ${mb(stats.light)}, direction ${mb(stats.dom)}`);
   index.world = { src: U.fnv(jsonText), from: srcOf('world.json', 'world.bin'), light: args.light || 'linlog400', order: 'start', eye: plan.eye.map((x) => +x.toFixed(2)), parts };
+  if (plan.arena > 0) Object.assign(index.world, { arenaPart: plan.arena, arenaTurn: plan.arenaTurn });      // (world.js: loadWorld's arena option; the background order)
 }
 
 // ── the collision soup

@@ -2,18 +2,22 @@
 <html lang="zh-Hans">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>无垢城</title>
 <meta name="description" content="海中孤岩上的一座哥特城塞：打开网页就能玩的第一人称决斗。A first-person Gothic duel game in the browser: open the page and play.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="无垢城 · The Unstained City">
 <meta property="og:title" content="无垢城 · The Unstained City">
 <meta property="og:description" content="海中孤岩上的一座哥特城塞，打开网页就能玩的第一人称决斗。A first-person Gothic duel game: open the page and play.">
-<meta property="og:url" content="https://the-unstained-city.pages.dev/">
-<meta property="og:image" content="https://the-unstained-city.pages.dev/og.jpg">
+<meta property="og:url" content="https://unstained.io/">
+<meta property="og:image" content="https://unstained.io/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://unstained.io/">
 <meta name="theme-color" content="#0b0a09">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
@@ -44,7 +48,7 @@
   // else what the browser asks for.)
   (function () {
     // EARLY: each language's words for this first screen (tools/i18n-early.mjs writes it from game/lang/*.js)
-    var TOUCH = /*TOUCH*/{"de":["Dieses Spiel wird mit Tastatur und Maus oder mit einem Controller gespielt. Auf einem Handy oder Tablet sind etwa 120 MB herunterzuladen.","Trotzdem laden"],"en":["This game is played with a keyboard and mouse, or a controller. On a phone or tablet it is about 120 MB to download.","Load it anyway"],"es":["Este juego se juega con teclado y ratón, o con un mando. En un móvil o una tableta son unos 120 MB de descarga.","Cargar de todos modos"],"fr":["Ce jeu se joue au clavier et à la souris, ou à la manette. Sur un téléphone ou une tablette, il faut télécharger environ 120 Mo.","Charger quand même"],"ja":["このゲームはキーボードとマウス（またはコントローラー）で遊びます。スマートフォンやタブレットでは約 120 MB のダウンロードになります。","それでも読み込む"],"ko":["이 게임은 키보드와 마우스(또는 게임패드)로 즐기도록 만들어졌습니다. 휴대폰이나 태블릿에서는 약 120MB를 내려받아야 합니다.","그래도 불러오기"],"pt":["Este jogo é jogado com teclado e mouse, ou com um controle. No celular ou tablet são cerca de 120 MB para baixar.","Carregar mesmo assim"],"ru":["В эту игру играют клавиатурой и мышью или геймпадом. На телефоне или планшете нужно скачать около 120 МБ.","Всё равно загрузить"],"zh-Hant":["這個遊戲要用鍵盤和滑鼠（或遊戲手把）來玩。在手機和平板上，大約要下載 120 MB。","仍然載入"],"zh":["这个游戏要用键盘和鼠标（或游戏手柄）来玩。在手机和平板上，大约要下载 120 MB。","仍然载入"]}/*/TOUCH*/;
+    var TOUCH = /*TOUCH*/{"de":["Die ganze Stadt umfasst etwa 130 MB: am besten im WLAN"],"en":["The whole city is about 130 MB: Wi‑Fi is best"],"es":["La ciudad entera ocupa unos 130 MB: mejor con Wi‑Fi"],"fr":["La cité entière pèse environ 130 Mo : le Wi‑Fi est conseillé"],"ja":["都まるごとで約 130 MB、Wi‑Fi 推奨"],"ko":["성 전체 약 130MB, Wi‑Fi 연결 권장"],"pt":["A cidade inteira tem cerca de 130 MB: melhor no Wi‑Fi"],"ru":["Весь город — около 130 МБ: лучше через Wi‑Fi"],"zh-Hant":["整座城約 130 MB，建議使用 Wi‑Fi"],"zh":["整座城约 130 MB，建议连 Wi‑Fi"]}/*/TOUCH*/;
     var EARLY = /*EARLY*/{"de":["Die Unbefleckte Stadt","Die Steine werden gesetzt …","Esc · Menü und Einstellungen　　Tab · das Bündel","W A S D gehen · Maus umsehen · Shift rennen · Tab Bündel · Esc Menü · T Rundgang · M Licht wechseln"],"en":["The Unstained City","Laying the stones…","Esc · menu and settings　　Tab · the pack","W A S D walk · mouse look · Shift run · Tab pack · Esc menu · T guided walk · M change the light"],"es":["La Ciudad Inmaculada","Colocando las piedras…","Esc · menú y ajustes　　Tab · el morral","W A S D caminar · ratón mirar · Shift correr · Tab morral · Esc menú · T visita guiada · M cambiar la luz"],"fr":["La Cité Immaculée","On pose les pierres…","Esc · menu et réglages　　Tab · la besace","W A S D marcher · souris regarder · Shift courir · Tab besace · Esc menu · T visite guidée · M changer la lumière"],"ja":["無垢の都","石を積んでいる……","Esc · メニューと設定　　Tab · 背嚢","W A S D 移動 · マウス 見回す · Shift 疾走 · Tab 背嚢 · Esc メニュー · T 巡礼 · M 空模様"],"ko":["무구성","돌을 쌓는 중…","Esc · 메뉴와 설정　　Tab · 행낭","W A S D 걷기 · 마우스 둘러보기 · Shift 달리기 · Tab 행낭 · Esc 메뉴 · T 순례 · M 하늘빛 바꾸기"],"pt":["A Cidade Imaculada","Assentando as pedras…","Esc · menu e opções　　Tab · o alforje","W A S D andar · mouse olhar · Shift correr · Tab alforje · Esc menu · T passeio guiado · M mudar a luz"],"ru":["Непорочный град","Кладём камни…","Esc · меню и настройки　　Tab · котомка","W A S D идти · мышь обзор · Shift бег · Tab котомка · Esc меню · T паломничество · M сменить свет"],"zh-Hant":["無垢城","正在砌石……","Esc · 選單與設定　　Tab · 行囊","W A S D 行走 · 滑鼠環顧 · Shift 疾行 · Tab 行囊 · Esc 選單 · T 巡禮 · M 換天光"]}/*/EARLY*/;
     var CODES = { zh: 1, 'zh-Hant': 1, en: 1, ja: 1, ko: 1, es: 1, fr: 1, de: 1, pt: 1, ru: 1 }, CJK = { zh: 1, 'zh-Hant': 1, ja: 1, ko: 1 };
     var langOf = function (tag) { var l = String(tag || '').toLowerCase(); if (/^zh-(tw|hk|mo)\b|^zh-hant/.test(l)) return 'zh-Hant'; if (l.indexOf('zh') === 0) return 'zh'; var b = l.split('-')[0]; return CODES[b] && b !== 'zh' ? b : null; };
@@ -62,14 +66,15 @@
       document.title = w[0]; $('#title h1').textContent = w[0]; $('#title .sub').textContent = ''; $('#status').textContent = w[1];
       $('#title .tip').textContent = w[2]; $('#hint').textContent = w[3];
     }
-    // The game itself. On a phone or tablet with nothing but a touch screen it cannot be played (keys and a mouse, or a
-    // controller) and it is a large download: say so, and load it only when asked.
-    var start = function () { var m = document.createElement('script'); m.type = 'module'; m.src = 'js/main.js'; document.body.appendChild(m); };
-    var touchOnly = false; try { touchOnly = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches; } catch (e) { /* an old browser: as a desktop */ }
-    if (touchOnly && !/[?&]touch\b/.test(location.search)) {
-      var tw = TOUCH[lang] || TOUCH.en, b = document.createElement('button'); $('#status').textContent = tw[0]; b.id = 'touchgo'; b.textContent = tw[1];
-      b.onclick = function () { b.remove(); $('#status').textContent = w ? w[1] : '正在砌石……'; start(); }; $('#title').appendChild(b);
-    } else start();
+    // The game itself, at once. A phone or a tablet with nothing but a touch screen (or ?touch, to try that at a desk) is
+    // marked html.touch: the thumbs play it (js/touch.js), held either way, and the first screen says what the whole world
+    // weighs, for whoever is not on Wi-Fi.
+    var touchOnly = /[?&]touch\b/.test(location.search); try { touchOnly = touchOnly || (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches); } catch (e) { /* an old browser: as a desktop */ }
+    if (touchOnly) {
+      h.classList.add('touch'); var tw = TOUCH[lang] || TOUCH.en;
+      if (tw) { var tn = document.createElement('p'); tn.id = 'touchnote'; tn.textContent = tw[0]; $('#title').appendChild(tn); }
+    }
+    var m = document.createElement('script'); m.type = 'module'; m.src = 'js/main.js'; document.body.appendChild(m);
     // Opened as a file (or as a static preview) the modules and the world cannot load: say so instead of waiting forever.
     if (location.protocol !== 'http:' && location.protocol !== 'https:') $('#status').textContent = lang !== 'zh'
       ? 'This has to be served, not opened as a file: run npm start (node serve.js) in the game folder, then open http://localhost:8790'

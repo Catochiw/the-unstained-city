@@ -49,6 +49,12 @@ export function comboOf(keys) {
   return null;
 }
 
+/** The eye's height (fov, degrees) on a screen taller than wide — a phone held upright: past what the setting asks, about halfway to
+ *  what would see as far across as up, so a foe's swing out to the side stays in the picture (60 at 390×844: 83, 45 across). */
+function upright(v, aspect) {
+  if (!(aspect < 1)) return v; const r = Math.PI / 180, square = 2 * Math.atan(Math.tan(v * r / 2) / aspect) / r;
+  return Math.min(96, v + (square - v) * 0.55);
+}
 export class Duel {
   static async create(ctx) { return new Duel(ctx, await ActorLib.load(ctx.materials, ctx.shadows)); }
 
@@ -90,7 +96,8 @@ export class Duel {
   get blocker() { return this.cur.blocker; }
   set prevZ(z) { this.prev = null; }                                     // (tools that set the pilgrim down somewhere say so, so that no bar is "crossed")
   /** How strong an encounter's foe is now: the road's foes follow the run's number; the last one only grows when it has been beaten. */
-  rankOf(e) { const up = e.def.up || 0; return e.def.last ? 1 + up + game.wins(e.def.id) * RULES.bossStep : game.blood + up; }
+  rankOf(e) { if (this.fixRank) return this.fixRank; const up = e.def.up || 0;      // (fixRank: the daily challenge's foe, at the day's rank)
+    return e.def.last ? 1 + up + game.wins(e.def.id) * RULES.bossStep : game.blood + up; }
   /** Bring an encounter's foe into the world: its model, its moves. One whose model or moves do not exist is simply not there. */
   async _spawn(e) {
     if (e.state !== 'none') return; e.state = 'loading';
@@ -496,7 +503,7 @@ export class Duel {
       this.punch(whip[0] * 0.3, whip[1] * 0.25, whip[2] * 0.3, -3.5);
       pl.wrath = Math.min(1, pl.wrath + (great ? 0.2 : 0.14)); bus.emit('parry', { grade: great ? 'great' : 'good', late, breaks });
     } else if (outcome === 'dodge') {
-      gain = this.builds.onDodge(res, true, PO.dodge, need); this.stats.dodges++; this.rollBuff = !!game.perk('roll'); { const pK = game.perk('kiting'); if (pK) W.extraWait = Math.min(1.5, (W.extraWait || 0) + pK.delay); } pl.wrath = Math.min(1, pl.wrath + 0.1); this.slowT = 0.22; this.slowK = 0.5; this.punch(0, whip[1] * -0.2, whip[2] * -0.4, 2); bus.emit('dodge', { perfect: true });
+      gain = this.builds.onDodge(res, true, PO.dodge, need); this.stats.dodges++; bus.emit('evade', { step: false }); this.rollBuff = !!game.perk('roll'); { const pK = game.perk('kiting'); if (pK) W.extraWait = Math.min(1.5, (W.extraWait || 0) + pK.delay); } pl.wrath = Math.min(1, pl.wrath + 0.1); this.slowT = 0.22; this.slowK = 0.5; this.punch(0, whip[1] * -0.2, whip[2] * -0.4, 2); bus.emit('dodge', { perfect: true });
     } else if (outcome === 'block') {
       gain = PO.block; this.stats.blocks++;
       const el = E.elem(W.rank), base = W.damage * res.power * this.foeK(), elemPart = el ? base * el.share : 0;
@@ -517,7 +524,7 @@ export class Duel {
       pl.wrath = Math.min(1, pl.wrath + 0.07); bus.emit('block', { cost, broken: broke });
       if (through > 0) this.hurt(through, el.type, true, false, whip);
     } else if (outcome === 'step') {
-      outcome = 'dodge'; gain = this.builds.onDodge(res, false, PO.step, need); this.stats.dodges++; this.rollBuff = !!game.perk('roll'); { const pK = game.perk('kiting'); if (pK) W.extraWait = Math.min(1.5, (W.extraWait || 0) + pK.delay); } pl.wrath = Math.min(1, pl.wrath + 0.07); this.punch(0, whip[1] * -0.15, whip[2] * -0.3, 1.2); bus.emit('dodge', { perfect: false, how: res.reason });
+      outcome = 'dodge'; gain = this.builds.onDodge(res, false, PO.step, need); this.stats.dodges++; bus.emit('evade', { step: true }); this.rollBuff = !!game.perk('roll'); { const pK = game.perk('kiting'); if (pK) W.extraWait = Math.min(1.5, (W.extraWait || 0) + pK.delay); } pl.wrath = Math.min(1, pl.wrath + 0.07); this.punch(0, whip[1] * -0.15, whip[2] * -0.3, 1.2); bus.emit('dodge', { perfect: false, how: res.reason });
       // the missed blade bites the ground
       if (b.from === 'up') { const t = W.blade.tip; this.sparks.burst([t[0], this.groundY(t[0], t[2], t[1]) + 0.05, t[2]], [0, 0.8, 0], 16, [1.2, 1.0, 0.8], { speed: 2.4, spread: 1, life: 0.6, size: 1.6, gravity: 5 }); this.shake = Math.max(this.shake, 0.7); this.sfx.thud(); }
     } else if (outcome === 'hit') {
@@ -852,7 +859,7 @@ export class Duel {
     } else player.lock = null;
     // weight in the view: knocks (a spring), a wider eye in a fight, tremor, a flare of light
     { const K = this.kick, h = Math.min(dt, 0.033); for (let i = 0; i < 4; i++) { K.v[i] += (-210 * K.x[i] - 17 * K.v[i]) * h; K.x[i] += K.v[i] * h; }
-      const want = (this.mode === 'duel' && W.alive ? this.fov0 + 5 : this.fov0) - (W.vulnerable && this.mode === 'duel' ? 3.5 : 0); this.fovBase = (this.fovBase ?? camera.fov) + (want - (this.fovBase ?? camera.fov)) * (1 - Math.exp(-dt * 3.2));
+      const want = upright((this.mode === 'duel' && W.alive ? this.fov0 + 5 : this.fov0) - (W.vulnerable && this.mode === 'duel' ? 3.5 : 0), camera.aspect); this.fovBase = (this.fovBase ?? camera.fov) + (want - (this.fovBase ?? camera.fov)) * (1 - Math.exp(-dt * 3.2));
       const f = this.fovBase + K.x[3]; if (Math.abs(f - camera.fov) > 0.01) { camera.fov = f; camera.updateProjectionMatrix(); }
       const sk = this.shakeK; this.shake = Math.max(0, this.shake - dt * 3.4); const a = this.shake * this.shake * 0.03 * sk;      // (shakeK: how hard the player lets blows throw the view about)
       camera.rotation.x += K.x[0] * sk + (Math.random() - 0.5) * a * 0.5; camera.rotation.y += K.x[1] * sk + (Math.random() - 0.5) * a * 0.5; camera.rotation.z = K.x[2] * sk + (Math.random() - 0.5) * a * 0.6;

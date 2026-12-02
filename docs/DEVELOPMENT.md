@@ -19,7 +19,11 @@ npm start        # 即 node serve.js → http://localhost:8790
 
 ## 上线：放到网上，打开网页就能玩
 
-**现在的做法**：网站在 <https://the-unstained-city.pages.dev/>。Cloudflare Pages 连着这个 GitHub 仓库（构建命令 `npm run release`，输出目录 `out/site`，Node 版本由 `.node-version` 指定），每次推到 `main` 都会自动构建、几分钟后上线；Cloudflare 后台项目的 Deployments 里可以把任何一个旧版本一键回滚。分享链接时显示的预览图是 `public/og.jpg`（1200×630），标题和描述在 `index.html` 的 `og:` 标签里；换了域名要一起改。下面是当初选托管时的比较和手动上传的办法，留作参考。
+**现在的做法**：网站在 <https://unstained.io/>（Cloudflare Pages 项目 `the-unstained-city`；它自带的地址 <https://the-unstained-city.pages.dev/> 也能打开）。Cloudflare Pages 连着这个 GitHub 仓库（构建命令 `npm run release`，输出目录 `out/site`，Node 版本由 `.node-version` 指定），每次推到 `main` 都会自动构建、几分钟后上线；Cloudflare 后台项目的 Deployments 里可以把任何一个旧版本一键回滚。分享链接时显示的预览图是 `public/og.jpg`（1200×630），标题和描述在 `index.html` 的 `og:` 标签里；换了域名要一起改。下面是当初选托管时的比较和手动上传的办法，留作参考。
+
+**域名**：`unstained.io` 绑在这个 Pages 项目上（项目 → *Custom domains*）。分享出去的链接和链接预览图一律用它：
+`public/js/game/share.js` 的 `HOME`（结算、支持作者页、胜利分享、战报图上印的网址），以及 `public/index.html` 的 `og:url`、`og:image`、`canonical`。
+只有在本机或局域网里跑的副本（localhost、192.168.x.x 等）分享它自己的地址，方便测试。以后换域名，改这四处，再把 README 的试玩链接改掉。
 
 整个游戏是一个**纯静态网站**（没有服务器程序、没有数据库，存档在玩家自己的浏览器里），所以只要一个能放静态文件的地方就行。
 `tools/release.sh` 一条命令打出 `out/site`（要放上网的全部文件，约 450 个、约 150 MB，最大的单个文件不到 9 MB），
@@ -143,6 +147,20 @@ gen/level/      场地与布局：site（坐标系）、terrain（岩体）、lo
 gen/bake/       光照烘焙：多线程光线追踪，逐顶点存天光、太阳反弹光、火光、主光方向、遮蔽
 public/js/      运行时：材质着色器、太阳阴影、天空、海、后期、行走、火焰与飞鸟、环境声
 ```
+
+## 每日挑战、口令、分享
+
+- **试炼场**（`gen/level/arena.js`）：每日挑战的场地，城塞西边海上的岩柱，地面在 y −4，对手站在 `data.js` 的 `ARENA.at`。`world.json` 记着它（`info.arena`）；
+  打包时它单独成一个部分，只有每日挑战的链接在开始时就下载它（`loadWorld` 的选项），主线照旧只先下第一部分。`daily.js` 只在载入的世界里有它时才把对手放过去。
+- **每日挑战**（`public/js/game/daily.js`）：一切由日期决定，不需要服务器。`dailyConfig(日期)`：按周打乱路上的八个对手，按星期几定阶数，选一条今日规则，
+  再从 1–10 阶的装备里、每阶前后几级的等级和三种加点里，挑出「大约 22–36 刀打倒、挨 6–11 下才倒」最近的一套（`node` 里直接 import 就能列出任意一天）。
+  打的时候 `state.js` 的 `borrow()` 借一个临时朝圣者，`save()` 不写；奖励通过 `editMain()` 写进玩家自己的存档（`daily`、金币、装备）。
+  今日规则要么是一件不存在的装备的特效（`game.perk` 也会找到它），要么是开战时做的一件事（法力全满、只有半条命），要么是时钟。
+- **口令**（`public/js/game/codes.js`）：只存 SHA-256 摘要。新口令：`node tools/code.mjs <口令> <id> <装备id…>`，把打印出来的一行加进 `CODES`。
+  同一个 `id` 每个存档只能领一次；换一句新口令给同一件装备时，用新的 `id`。
+- **关注和打赏的链接**：`public/js/game/links.js` 里填 `x`（X 主页）和 `tips`（打赏页，可以有几个）；空的那行在游戏里不显示。
+- **分享**（`public/js/game/share.js`）：有系统分享面板就用（手机、Safari、Edge 等），没有就复制到剪贴板；X 用发帖链接打开新标签页。什么都不会自动发出去。
+- 装备（`items-extra.js`）：五件都不卖，效果全是已有装备的特效换了数字，描述照代码写。
 
 ## 还没做的
 

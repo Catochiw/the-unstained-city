@@ -32,9 +32,10 @@ export class Player {
       const k = 0.0021 * (this.sens ?? 1); this.yaw -= e.movementX * k; this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch - e.movementY * k));
     });
   }
-  /** Space with a sideways or backward key held: a quick step out of the way instead of a leap. */
-  tryDash() {
-    const k = this.keys, sx = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0), back = k.has('KeyS') ? 1 : 0, fwd = k.has('KeyW') ? 1 : 0;
+  /** Space with a sideways or backward key held: a quick step out of the way instead of a leap. (way: { sx, back } given
+   *  outright — touch.js's button steps the stick's way, else back — instead of read from the keys.) */
+  tryDash(way = null) {
+    const k = this.keys, sx = way ? way.sx : (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0), back = way ? way.back : k.has('KeyS') ? 1 : 0, fwd = way ? 0 : k.has('KeyW') ? 1 : 0;
     if ((!sx && !back) || fwd || !this.onGround || this.dashCool > 0) return false;
     const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw); let wx = cy * sx + sy * back, wz = -sy * sx + cy * back; const l = Math.hypot(wx, wz); wx /= l; wz /= l;
     this.dash = { t: 0, dur: 0.24, x: wx, z: wz }; this.dashCool = 0.55; this.evadeT = 0.3 + (this.evadeMore || 0);      // (evadeMore: something worn that makes the quick step safe a little longer) if (this.dashCb) this.dashCb(sx, back); return true;

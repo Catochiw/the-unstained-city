@@ -20,7 +20,8 @@ class Game {
       wins: {}, deaths: 0, seen: {}, blood: 1, beaten: {},        // blood: which run of the citadel this is; beaten: the foes felled in it (id → that run's number)
       potions: START.potions || 0, taken: {}, hp: null,
       found: {}, wishes: 0,
-      runDeaths: 0, streak: 0, lives: 0, gachaN: 0 };          // falls in this run; fights won in a row without falling; lives a charm has spent this run; victories since a charm last gave                                   // the citadel's hidden things that have been found (for good: they are not there again in a later run); coins thrown in the well          // draughts carried; what has been found along the road in this run (id → the run's number); life between fights (null: whole)
+      runDeaths: 0, streak: 0, lives: 0, gachaN: 0,
+      daily: {}, codes: {} };      // the daily challenge, day by day ({ tries, won, best }); words redeemed for a piece (codes.js)          // falls in this run; fights won in a row without falling; lives a charm has spent this run; victories since a charm last gave                                   // the citadel's hidden things that have been found (for good: they are not there again in a later run); coins thrown in the well          // draughts carried; what has been found along the road in this run (id → the run's number); life between fights (null: whole)
   }
 
   // ── events
@@ -59,7 +60,7 @@ class Game {
   /** What `total(stat)` would be with `id` worn in its slot (for the comparison arrows in the shop). */
   totalWith(stat, id) { const it = ITEM[id], cur = this.equipped(it.slot); return this.total(stat) - (cur ? this.bonusOf(cur, stat) : 0) + this.bonusOf(it, stat); }
   /** The special property `id` of something worn (an item's `perk: { id, … }`), or null if nothing worn has it. */
-  perk(id) { for (const slot of SLOTS) { const it = this.equipped(slot); if (it && it.perk && it.perk.id === id) return it.perk; } return null; }
+  perk(id) { for (const slot of SLOTS) { const it = this.equipped(slot); if (it && it.perk && it.perk.id === id) return it.perk; } if (this.extra) for (const p of this.extra) if (p.id === id) return p; return null; }      // (extra: the daily challenge's rule of the day, worn by no piece)
   /**
    * The sum, over everything worn, of one of the qualities that add up from piece to piece — an item's
    * `aff: { critDmg, bleed, burst, vulnPer, soul, spirit, dmg, cut, regen, … }` (see builds.js): three pieces that each
@@ -197,13 +198,26 @@ class Game {
   first(flag) { if (this.p.seen[flag]) return false; this.p.seen[flag] = 1; this.save(); return true; }
 
   // ── keeping
-  save() { try { localStorage.setItem(KEY, JSON.stringify(this.p)); } catch { /* private mode: play on without saving */ } }
+  save() { if (this.borrowed) return; try { localStorage.setItem(KEY, JSON.stringify(this.p)); } catch { /* private mode: play on without saving */ } }
+  /**
+   * Play as another pilgrim for a while — the daily challenge's, with the day's gear and points: nothing of it is kept, and the
+   * player's own save is set aside untouched. extra: properties worn by no piece (the rule of the day: perk() finds them too).
+   */
+  borrow(p, extra = null) { this.main = this.p; this.p = p; this.borrowed = true; this.extra = extra; }
+  /** The player's own save, changed and kept now — also while another pilgrim is borrowed: fn(game) runs on it. */
+  editMain(fn) {
+    if (!this.borrowed) { const r = fn(this); this.save(); return r; }
+    const was = this.p, ex = this.extra; this.p = this.main; this.borrowed = false; this.extra = null;
+    try { const r = fn(this); this.save(); return r; } finally { this.main = this.p; this.p = was; this.borrowed = true; this.extra = ex; }
+  }
+  /** The player's own profile, to read (the borrowed one is this.p). */
+  get home() { return this.borrowed ? this.main : this.p; }
   load() {
     try {
       const raw = localStorage.getItem(KEY); if (!raw) return false;
       const q = JSON.parse(raw); if (!q || q.v !== 1) return false;
       const f = this.fresh();
-      this.p = { ...f, ...q, stats: { ...f.stats, ...q.stats }, equipped: { ...f.equipped, ...q.equipped }, inv: { ...q.inv }, wins: { ...q.wins }, seen: { ...q.seen }, blood: q.blood || 1, beaten: { ...(q.beaten || {}) }, taken: { ...(q.taken || {}) }, potions: q.potions ?? f.potions, hp: q.hp ?? null, found: { ...(q.found || {}) }, wishes: q.wishes || 0 };
+      this.p = { ...f, ...q, stats: { ...f.stats, ...q.stats }, equipped: { ...f.equipped, ...q.equipped }, inv: { ...q.inv }, wins: { ...q.wins }, seen: { ...q.seen }, blood: q.blood || 1, beaten: { ...(q.beaten || {}) }, taken: { ...(q.taken || {}) }, potions: q.potions ?? f.potions, hp: q.hp ?? null, found: { ...(q.found || {}) }, wishes: q.wishes || 0, daily: { ...(q.daily || {}) }, codes: { ...(q.codes || {}) } };
       // drop anything a later version no longer knows
       for (const id of Object.keys(this.p.inv)) if (!ITEM[id]) delete this.p.inv[id];
       for (const slot of SLOTS) if (!ITEM[this.p.equipped[slot]] || !this.p.inv[this.p.equipped[slot]]) { this.p.equipped[slot] = f.equipped[slot]; this.p.inv[f.equipped[slot]] = this.p.inv[f.equipped[slot]] || { xp: 0 }; }

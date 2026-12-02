@@ -39,6 +39,67 @@ body { font-family: "Iowan Old Style", "UI Serif", "Palatino Linotype", "Songti 
 #hint { position: fixed; left: 0; right: 0; bottom: 34px; text-align: center; font-size: 12px; letter-spacing: 0.24em; color: #d9d0bc; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9); opacity: 0; transition: opacity 1.4s ease; pointer-events: none; }
 #hint.show { opacity: 0.86; }
 #dbg { position: fixed; left: 10px; top: 8px; font: 11px/1.4 ui-monospace, Menlo, monospace; color: #cfe; text-shadow: 0 1px 2px #000; white-space: pre; pointer-events: none; }
-/* a touch-only device: the button that loads the game anyway (index.html) */
-#touchgo { margin-top: 22px; padding: 9px 22px; font: inherit; font-size: 14px; letter-spacing: 0.2em; color: #e9e2d2; background: rgba(20, 16, 12, 0.6); border: 1px solid #a98a5c; cursor: pointer; pointer-events: auto; }
 #title #status { max-width: min(560px, 86vw); margin-left: auto; margin-right: auto; line-height: 1.6; }
+/* the title, out of the daily challenge: today's, one click away (ui.js titleDaily) — and in it, the title's own hints give way */
+#tdaily { display: inline-block; margin-top: 16px; padding-bottom: 2px; font-size: 13px; letter-spacing: 0.3em; color: #e8c879; text-decoration: none; border-bottom: 1px solid rgba(232, 200, 121, 0.45); pointer-events: auto; cursor: pointer; }
+#tdaily:hover { color: #f6deA0; border-bottom-color: #f6dea0; }
+html[data-script="latin"] #tdaily { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; }
+html.daily #title .tip { display: none; }
+/* the daily challenge's title: the name and the line to click stand higher, the day's card below them (ui.js showDailyIntro) */
+html.daily #title { justify-content: flex-start; padding-top: max(7vh, 30px); }
+html.daily #title h1 { font-size: clamp(40px, 7vw, 76px); }
+html.daily #title .rule, html.daily #title .sub { display: none; }
+html.daily #title h1 { font-size: clamp(30px, 5vw, 58px); }
+html.daily #title #status { margin-top: 8px; }
+
+/* ── a phone or a tablet (html.touch: index.html marks it; js/touch.js plays it) ── */
+html.touch, html.touch body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+html.touch #c { touch-action: none; cursor: default; }
+html.touch #ui { touch-action: pan-x pan-y; -webkit-touch-callout: none; }
+html.touch #title .tip { display: none; }
+#touchnote { margin-top: 16px; font-size: 12px; letter-spacing: 0.14em; color: rgba(233, 226, 210, 0.5); }
+#touch { position: fixed; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  --sr: clamp(40px, 14vmin, 64px); --pl: max(16px, env(safe-area-inset-left)); --pr: max(16px, env(safe-area-inset-right)); --pb: max(12px, env(safe-area-inset-bottom)); --pt: max(10px, env(safe-area-inset-top));
+  font-family: inherit; color: #e9e2d2; }
+#touch.off { display: none; }
+#touch .zone { position: absolute; top: 0; bottom: 0; }
+#touch .zl { left: 0; width: 46%; } #touch .zr { left: 46%; right: 0; }
+/* the stick: shown where the thumb lands (and, faintly, where it might) */
+#touch .stick { position: absolute; left: 0; top: 0; width: calc(var(--sr) * 2); height: calc(var(--sr) * 2); margin: calc(var(--sr) * -1) 0 0 calc(var(--sr) * -1); border-radius: 50%;
+  border: 1px solid rgba(216, 197, 151, 0.42); background: radial-gradient(circle, rgba(10, 9, 7, 0.06) 38%, rgba(10, 9, 7, 0.34)); box-shadow: inset 0 0 0 5px rgba(216, 197, 151, 0.05); opacity: 0; transition: opacity 0.16s ease; pointer-events: none; }
+#touch .stick.on { opacity: 1; }
+#touch .stick.ghost { left: calc(var(--pl) + var(--sr) + 26px); top: calc(100% - var(--pb) - var(--sr) - 24px); opacity: 0.42; transition: opacity 0.4s ease; }
+#touch .stick.ghost.hid { opacity: 0; }
+#touch .stick i { position: absolute; left: 50%; top: 50%; width: 46%; height: 46%; margin: -23% 0 0 -23%; border-radius: 50%; border: 1px solid rgba(233, 226, 210, 0.6);
+  background: radial-gradient(circle at 50% 36%, rgba(233, 226, 210, 0.42), rgba(169, 138, 92, 0.26) 70%); box-shadow: 0 0 14px rgba(0, 0, 0, 0.45); }
+/* the buttons: dark glass in a gold rim, the game's own letters */
+#touch .tb { position: absolute; display: grid; place-items: center; border-radius: 50%; overflow: hidden; text-align: center; line-height: 1.1; font-size: 12px; letter-spacing: 0.1em; color: #ece5d4;
+  border: 1px solid rgba(216, 197, 151, 0.55); background: radial-gradient(circle at 50% 34%, rgba(46, 39, 30, 0.6), rgba(9, 8, 6, 0.72));
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.6), 0 2px 12px rgba(0, 0, 0, 0.35); transition: transform 0.08s ease, opacity 0.25s ease, border-color 0.2s ease, box-shadow 0.3s ease; }
+#touch .tb .lab { position: relative; padding: 0 5px; text-shadow: 0 1px 3px #000; white-space: nowrap; }
+#touch .tb .fill { position: absolute; inset: 0; transform-origin: 50% 100%; transform: scaleY(var(--f, 0)); opacity: 0; }
+#touch .tb.down { transform: scale(0.92); border-color: #e9c14a; background: radial-gradient(circle at 50% 40%, rgba(233, 193, 74, 0.4), rgba(52, 40, 18, 0.78)); }
+#touch .tb.hid { opacity: 0; pointer-events: none; }
+#touch .tb.big { width: 78px; height: 78px; right: calc(var(--pr) + 8px); bottom: calc(var(--pb) + 14px); font-size: 14px; letter-spacing: 0.16em; border-color: rgba(216, 197, 151, 0.7); }
+#touch .tb.mid { width: 60px; height: 60px; right: calc(var(--pr) + 100px); bottom: calc(var(--pb) + 8px); }
+#touch .tb.small { width: 52px; height: 52px; font-size: 11.5px; }
+#touch .tb[data-b="wrath"] { right: calc(var(--pr) + 20px); bottom: calc(var(--pb) + 106px); }
+#touch .tb[data-b="magic"] { right: calc(var(--pr) + 92px); bottom: calc(var(--pb) + 84px); }
+#touch .tb[data-b="draught"] { right: calc(var(--pr) + 104px); bottom: calc(var(--pb) + 14px); }
+#touch .tb.gauge .fill { opacity: 1; }
+#touch .tb[data-b="wrath"] .fill { background: linear-gradient(to top, rgba(201, 64, 43, 0.62), rgba(201, 64, 43, 0.22)); }
+#touch .tb[data-b="magic"] .fill { background: linear-gradient(to top, rgba(96, 140, 214, 0.62), rgba(96, 140, 214, 0.2)); }
+#touch .tb.gauge:not(.ready) .lab { opacity: 0.62; }
+#touch .tb.ready { border-color: #e9c14a; animation: tb-ready 1.8s ease-in-out infinite; }
+#touch .tb.casting { border-color: #9fc0f0; box-shadow: 0 0 16px rgba(120, 160, 230, 0.6); }
+@keyframes tb-ready { 0%, 100% { box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.5), 0 0 6px rgba(233, 193, 74, 0.3); } 50% { box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.5), 0 0 18px rgba(233, 193, 74, 0.75); } }
+#touch .tops { position: absolute; right: var(--pr); top: max(calc(var(--pt) + 118px), 32%); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }      /* (the right edge, under the corner's notices and the foe's plate) */
+#touch .tb.top { position: relative; width: auto; min-width: 64px; height: 30px; padding: 0 12px; border-radius: 2px; font-size: 12px; letter-spacing: 0.2em; }
+html[data-script="latin"] #touch .tb.top, html[data-script="latin"] #touch .tb.big { text-transform: uppercase; letter-spacing: 0.08em; font-size: 11px; }
+html[data-script="latin"] #touch .tb.mid, html[data-script="latin"] #touch .tb.small { font-size: 10px; letter-spacing: 0.02em; }
+html.touch #hint { left: 22%; right: 22%; bottom: max(26px, env(safe-area-inset-bottom)); font-size: 11.5px; letter-spacing: 0.12em; line-height: 1.7; }      /* (between the stick and the buttons) */
+@media (max-height: 520px) {      /* a phone held sideways (or any short window): the title's lines closer together, all of them on the screen */
+  #title .rule { height: 34px; margin-bottom: 12px; } #title h1 { font-size: clamp(38px, 12vh, 64px); } #title .sub { margin-top: 10px; }
+  #status { margin-top: 28px; } #run { margin-top: 10px; } #touchnote { margin-top: 10px; } #tdaily { margin-top: 10px; } #title .tip { margin-top: 16px; }
+}
+@media (orientation: portrait) { html.touch #hint { left: 16px; right: 16px; bottom: calc(max(26px, env(safe-area-inset-bottom)) + 196px); } }      /* (upright: above the stick and the buttons) */

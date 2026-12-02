@@ -21,6 +21,10 @@
 
 import { L, t, LANGS } from './lang.js';
 import { pad, padCap } from '../gamepad.js';
+import { site, share as shareTo, postX, copy, open as openUrl, shareImage, copyImage, download, home } from './share.js';
+import { redeem } from './codes.js';
+import { LINKS } from './links.js';
+import { dailyConfig, dateKey, mmss, squares, MILESTONES, dayIndex, shiftKey, winsOf, streakOf } from './daily.js';
 
 let C = null, R = null, T = 0, TEST = null, dirty = false;
 const E = {};
@@ -32,12 +36,15 @@ const LEAVES = [['gear', 'leaf.gear'], ['shop', 'leaf.shop'], ['stats', 'leaf.st
 const Y = { open: false, page: 'main', i: 0, j: 0, locked: false };
 const SYS = [
   { id: 'resume', name: 'sys.resume', sub: 'sys.resume.sub' },
+  { id: 'daily', name: 'sys.daily', sub: 'sys.daily.sub' },                         // (in the daily challenge itself: back to the city)
   { id: 'settings', name: 'sys.settings', sub: 'sys.settings.sub' },
   { id: 'keys', name: 'sys.keys', sub: 'sys.keys.sub' },
-  { id: 'pack', name: 'sys.pack', sub: 'sys.pack.sub', walk: true },                 // (walk: not in the middle of a fight)
-  { id: 'unstuck', name: 'sys.unstuck', sub: 'sys.unstuck.sub', walk: true },      // (stuck somewhere: back to the nearest resting place)
-  { id: 'road', name: 'sys.road', sub: 'sys.road.sub', walk: true },
+  { id: 'support', name: 'sys.support', sub: 'sys.support.sub' },                  // (passing the game on, its maker, a word for a piece)
+  { id: 'pack', name: 'sys.pack', sub: 'sys.pack.sub', walk: true, story: true },     // (walk: not in the middle of a fight)
+  { id: 'unstuck', name: 'sys.unstuck', sub: 'sys.unstuck.sub', walk: true, story: true },      // (stuck somewhere: back to the nearest resting place)
+  { id: 'road', name: 'sys.road', sub: 'sys.road.sub', walk: true, story: true },      // (story: not while the daily challenge's borrowed pilgrim is played)
 ];
+const sysRows = () => SYS.filter((a) => !(C.daily && a.story));
 const pct = (x) => Math.round(x * 100) + '%';
 const SETTINGS = [
   { k: 'lang', name: 'set.lang', opts: LANGS, raw: true },                                  // (raw: each language is named in itself, not translated)
@@ -58,7 +65,12 @@ const KEYS_HELP = [
   ['keys.walk', ['W', 'A', 'S', 'D']], ['keys.look', ['@key.mouse']], ['keys.run', ['Shift']], ['keys.leap', ['@key.space']], ['keys.step', ['@key.space', '+', 'A / D / S']],      // (@: a key named in the language)
   ['keys.swing', ['J', 'L', 'I', 'K']], ['keys.flick', ['RS'], 'pad'], ['keys.shield', ['U']], ['keys.wrath', ['Q']], ['keys.spell', ['O']], ['keys.lock', ['F']],      // ('pad': a line only a controller has)
   ['keys.chest', ['E']], ['keys.draught', ['H']], ['keys.pack', ['Tab']], ['keys.menu', ['Esc']], ['keys.mood', ['M']], ['keys.tour', ['T']],
+  ['keys.daily', ['C']], ['keys.support', ['P']],
 ];
+// …and on a phone or a tablet (html.touch: touch.js): what the thumbs do — [what is touched, what it does]
+const TOUCH_HELP = [['touch.g.left', 'touch.d.left'], ['touch.g.right', 'touch.d.right'], ['touch.g.swipe', 'touch.d.swipe'], ['hud.dodge', 'touch.d.dodge'],
+  ['hud.shield', 'touch.d.shield'], ['@wrathmagic', 'touch.d.gauges'], ['touch.g.prompt', 'touch.d.prompt']];
+const isTouch = () => document.documentElement.classList.contains('touch');
 // what the pilgrim may do about the road itself (each asks to be confirmed: Enter twice)
 const ROAD_ACTS = [
   { id: 'restart', name: 'road.restart', help: 'road.restart.help' },
@@ -168,6 +180,9 @@ function build() {
     <div class="u-toasts" data-e="toasts"></div>
     <div class="u-tips" data-e="tips"></div>
     <div class="u-life" data-e="life"><div class="u-bar"><i class="fill" data-e="lFill"></i></div><span class="num hpn" data-e="lNum"></span><span class="pot" data-e="lPot"><span class="kc">H</span><em data-t="hud.draught"></em></span></div>
+    <div class="u-badges" data-e="badges">
+      <div class="bd daily" data-bd="daily"><span class="ic">${glyph('light')}</span><span class="t"><b data-t="badge.daily"></b><em data-e="bdDaily"></em></span><span class="kc">C</span></div>
+      <div class="bd" data-bd="support"><span class="ic">${glyph('health')}</span><span class="t"><b data-t="badge.support"></b><em data-t="badge.support.sub"></em></span><span class="kc">P</span></div></div>
     <div class="u-duel" data-e="duel">
       <div class="u-hurt" data-e="hurt"></div>
       <div class="u-plate self" data-e="self">
@@ -194,6 +209,8 @@ function build() {
     <div class="u-result" data-e="result"></div>
     <div class="u-fallen" data-e="fallen"></div>
     <div class="u-blood" data-e="bloodCard"></div>
+    <div class="u-dclock" data-e="dclock"></div>
+    <div class="u-daily" data-e="daily"></div>
     <div class="u-sys" data-e="sys"></div>`;
   for (const n of R.querySelectorAll('[data-e]')) E[n.dataset.e] = n;
   E.corner = R.querySelector('.u-corner'); E.cPtsN = E.cPts.querySelector('b');
@@ -201,6 +218,7 @@ function build() {
   for (const n of R.querySelectorAll('.u-gauge')) { E['g' + n.dataset.g] = n; E['gr' + n.dataset.g] = n.querySelector('clipPath rect'); }
   E.shRect = E.shield.querySelector('clipPath rect');
   E.hint = document.getElementById('hint');
+  if (C.daily) R.dataset.mode = 'daily';
   relabel();
 }
 /** Write the scaffold's fixed texts in the current language, and forget what the HUD last wrote so that it writes it afresh. */
@@ -211,7 +229,7 @@ function relabel() {
   S.last = {};
 }
 /** The language has been changed: everything on the screen is said again. */
-function relang() { relabel(); if (Y.open) renderSys(); if (M.open) renderMenu(); }
+function relang() { relabel(); if (Y.open) renderSys(); if (M.open) renderMenu(); if (S.daily === 'intro') showDailyIntro(); else if (S.daily === 'result') renderDailyResult(); titleDaily(); }
 // A key cap is told, as it appears, which button of a controller does what its key does there (gamepad.js padCap: in play,
 // in the pack, in the system menu, on a result screen); while a controller is the thing in use (#ui[data-input="pad"]),
 // ui.css shows that button in the key's place. Nothing of this runs before a controller has been picked up.
@@ -264,7 +282,12 @@ function flashHurt(how = '') { if (S.mute) return; cls(E.hurt, 'soft', how === '
 function bind() {
   const { bus, game, data } = C;
   bus.on('swing', (e) => { const d = String(e.dir || ''); light(KEY_OF[d.toLowerCase()] || KEY_OF[d.toUpperCase()] || ''); });
-  bus.on('engage', () => { E.float.innerHTML = ''; });
+  // the share card's picture: the foe come close, on guard, the whole of it in the place — without the pilgrim's own arm (a parry's
+  // frame was tried: blades, sparks and shake hide the foe more often than they show it)
+  bus.on('engage', () => { E.float.innerHTML = '';
+    if (!C.daily || !C.snap) return; S.dShot = null;
+    const near = (n) => { if (C.hud.mode !== 'duel' || S.dShot) return; const d = C.daily.duel; if (n >= 12 || (d && d.distTo() < 5)) C.snap((cv) => { S.dShot = grabShot(cv); }, { bare: true }); else setTimeout(() => near(n + 1), 300); };
+    setTimeout(() => near(0), 900); });
   // one word each, nothing explained: the foe's own motion is the tell
   bus.on('parry', (e) => (e.grade === 'great' || e.perfect ? word(t('word.great'), 'gold strong') : word(t('word.parry'), 'gold')));
   bus.on('block', (e) => (e.broken ? word(t('word.shieldBreak'), 'warn strong') : word(t('word.block'), 'steel')));
@@ -294,25 +317,40 @@ function bind() {
   const OURS = /^(Tab|Escape|Enter|NumpadEnter|Space|Backspace|Delete|Arrow(Up|Down|Left|Right))$/;
   addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const tg = e.target;
+    if (tg && tg.tagName === 'INPUT' && tg.matches('[data-code]')) {      // a word being typed: every key is the box's (Enter redeems it, Esc leaves the box)
+      if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); if (!e.repeat) supportRedeem(); } else if (e.code === 'Escape') { e.preventDefault(); tg.blur(); }
+      e.stopImmediatePropagation(); return;
+    }
+    if (S.daily === 'result') {
+      if (e.code === 'Escape') { if (!e.repeat) dailyAct('leave'); } else if (!e.repeat || /Arrow|Key[WASD]/.test(e.code)) navKey(E.daily, e.code);
+      if (OURS.test(e.code) || /Key[WASD]/.test(e.code)) e.preventDefault(); e.stopImmediatePropagation(); return;
+    }
+    if (S.daily === 'intro' && (e.code === 'Enter' || e.code === 'NumpadEnter') && !e.repeat) { e.preventDefault(); dispatchEvent(new PointerEvent('pointerdown')); return; }      // (Enter, as a click: the day begins)
     if (S.result || S.fallen) {
-      if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') { e.preventDefault(); if (!e.repeat) dismiss(); } else if (e.code === 'KeyR' && S.fallen && !e.repeat) dismiss(true); else if (e.code === 'Tab') e.preventDefault();
+      if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') { e.preventDefault(); if (!e.repeat) { const n = S.result && navCur(E.result); if (n && n.matches('[data-share]') && S.result.done) shareWin(); else dismiss(); } } else if (e.code === 'KeyR' && S.fallen && !e.repeat) dismiss(true); else if (S.result && S.result.share && /Arrow(Up|Down|Left|Right)|Key[WASD]/.test(e.code)) { e.preventDefault(); navKey(E.result, e.code); } else if (e.code === 'Tab') e.preventDefault();
       e.stopImmediatePropagation(); return;
     }
     if (Y.open) { if (OURS.test(e.code)) e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat || /Arrow|Key[WASD]/.test(e.code)) sysKey(e.code); return; }
     if (M.open) { if (OURS.test(e.code)) e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat || /Arrow|Key[WASD]/.test(e.code)) menuKey(e.code); return; }
+    if ((e.code === 'KeyC' || e.code === 'KeyP') && !e.repeat && !C.daily && C.hud.mode === 'explore' && C.canOpenMenu() && C.canSys && C.canSys()) { e.preventDefault(); e.stopImmediatePropagation(); openSys(e.code === 'KeyC' ? 'dailyhub' : 'support'); return; }      // (the two badges at the top left)
     if (e.code === 'Escape' && !e.repeat && C.canSys && C.canSys()) { e.preventDefault(); e.stopImmediatePropagation(); openSys(); return; }
     if (e.code === 'Tab') { e.preventDefault(); if (C.canOpenMenu()) { e.stopImmediatePropagation(); openMenu(); } return; }
     if (C.hud.mode === 'duel' || C.hud.mode === 'explore') { if (e.code === 'KeyU') light('U', 260); else if (e.code === 'Space') light('Space', 260); }
   }, true);
-  addEventListener('keyup', (e) => { if (Y.open || M.open || S.result || S.fallen) e.stopImmediatePropagation(); }, true);
+  addEventListener('keyup', (e) => { if (Y.open || M.open || S.result || S.fallen || S.daily === 'result') e.stopImmediatePropagation(); }, true);
   // the pointer let go while walking or fighting (Esc does that before the page ever sees the key; so does leaving the window): the game waits
   document.addEventListener('pointerlockchange', () => {
     if (document.pointerLockElement) { Y.locked = true; return; }
     const was = Y.locked; Y.locked = false;
-    if (was && !Y.open && !M.open && !S.result && !S.fallen && C.canSys && C.canSys() && (C.hud.mode === 'explore' || C.hud.mode === 'duel')) openSys();
+    if (was && !Y.open && !M.open && !S.result && !S.fallen && !S.daily && C.canSys && C.canSys() && (C.hud.mode === 'explore' || C.hud.mode === 'duel')) openSys();
   });
   E.sys.addEventListener('click', (e) => {
     const at = (sel) => e.target.closest(sel); let n;
+    if ((n = at('[data-dh]'))) { location.href = site() + '?daily'; return; }
+    if ((n = at('[data-day]'))) { location.href = site() + '?daily=' + n.dataset.day; return; }      // (a past day: played again, as it was)
+    if ((n = at('[data-sup]'))) { const w = n.dataset.sup; if (w === 'open') openUrl(n.dataset.url); else if (w === 'redeem') supportRedeem(); else shareGame(w); return; }
+    if ((n = at('[data-supr]'))) { const j = +n.dataset.supr; if (j !== Y.j) { Y.j = j; for (const r of E.sys.querySelectorAll('[data-supr]')) cls(r, 'on', +r.dataset.supr === j); } return; }      // (no redraw: a word half typed stays)
     if ((n = at('[data-sys]'))) { Y.i = +n.dataset.sys; sysAct(); }
     else if ((n = at('[data-adj]'))) { Y.j = +n.closest('[data-set]').dataset.set; sysAdjust(+n.dataset.adj); }
     else if ((n = at('[data-opt]'))) { Y.j = +n.closest('[data-set]').dataset.set; const d = SETTINGS[Y.j], v = d.opts[+n.dataset.opt][0]; if (d.k === 'lang') L.choose(v); else C.settings.set(d.k, v); renderSys(); }
@@ -335,7 +373,12 @@ function bind() {
     else if (at('.close')) closeMenu();
   });
   E.menu.addEventListener('dblclick', (e) => { if (e.target.closest('[data-row]')) act(); });
-  E.result.addEventListener('click', () => dismiss()); E.fallen.addEventListener('click', (e) => dismiss(!!(e.target.closest && e.target.closest('[data-again]'))));
+  E.sys.addEventListener('input', (e) => { if (e.target.matches && e.target.matches('[data-code]')) Y.code = e.target.value; });
+  E.daily.addEventListener('click', (e) => { const n = e.target.closest('[data-d]'); if (n) dailyAct(n.dataset.d); });
+  for (const root of [E.daily, E.sys, E.result]) root.addEventListener('mouseover', (e) => { const n = e.target.closest && e.target.closest('[data-nav]'); if (n && root.contains(n)) navSet(root, n); });
+  E.prompt.addEventListener('click', () => { for (const ty of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(ty, { code: 'KeyE', key: 'e', bubbles: true, cancelable: true })); });      // (a phone: the prompt is the button)
+  E.badges.addEventListener('click', (e) => { const b = e.target.closest('[data-bd]'); if (b && C.canOpenMenu()) openSys(b.dataset.bd === 'daily' ? 'dailyhub' : 'support'); });
+  E.result.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-share]')) return shareWin(); dismiss(); }); E.fallen.addEventListener('click', (e) => dismiss(!!(e.target.closest && e.target.closest('[data-again]'))));
 }
 
 // ───────────────────────────────────────────────────────────── every frame: mirror `hud`
@@ -354,6 +397,8 @@ function syncHud(dt) {
   // walking about
   const walk = !over && H.mode === 'explore' && (TEST ? true : C.canOpenMenu());
   cls(E.corner, 'on', walk);
+  cls(E.badges, 'on', walk && !C.daily && !TEST);
+  if (walk && !C.daily && !TEST) { const [bt, done] = badgeDaily(); put('bdD', bt, (v) => { E.bdDaily.textContent = v; }); cls(E.badges.querySelector('.daily'), 'done', done); }
   put('cLv', g.level, (v) => { E.cLv.textContent = v; });
   put('cGold', g.gold, (v) => { E.cGold.textContent = fmt(v); });
   put('cBlood', g.blood || 1, (v) => { if (E.cBlood) E.cBlood.textContent = v; });
@@ -464,7 +509,7 @@ function renderMenu() {
   E.menu.innerHTML = `<div class="u-sheet">
     <div class="u-head"><div class="ttl"><b>${t('pack.title')}</b><span class="sc">${t('pack.title.sub')}</span></div>
       <div class="u-tabs"><span class="kc">Q</span>${tabs}<span class="kc">E</span></div>
-      <div class="purse"><span class="u-loz"><b class="num">${g.level}</b></span><span class="sep"></span>${coin()}<b class="num">${fmt(g.gold)}</b></div></div>
+      <div class="purse"><span class="u-loz"><b class="num">${g.level}</b></span><span class="sep"></span>${coin()}<b class="num">${fmt(g.gold)}</b></div><div class="close hx">${t('foot.close')}</div></div>
     ${road ? roadBody() : stats ? statsBody() : gearBody()}
     <div class="u-foot"><div class="ks">${foot}</div><div class="close"><span class="kc">Tab</span>${t('foot.close')}</div></div>
     <div class="u-note"></div></div>`;
@@ -560,14 +605,16 @@ function statsBody() {
 function openSys(page = 'main') {
   if (Y.open || !C.canSys || !C.canSys() || S.result || S.fallen) return;
   if (M.open) closeMenu();
-  Y.open = true; Y.page = page; Y.i = 0; Y.at = performance.now(); C.onSys(true); renderSys(); cls(E.sys, 'on', true);
+  Y.open = true; Y.page = page; Y.i = 0; Y.j = 0; Y.codeMsg = ''; Y.at = performance.now(); C.onSys(true); renderSys(); cls(E.sys, 'on', true);
 }
 /** relock: take the pointer again if the browser allows it now (it does after a click or Enter, not after Esc). */
-function closeSys(relock = false) { if (!Y.open) return; Y.open = false; cls(E.sys, 'on', false); C.onSys(false, relock); }
+function closeSys(relock = false) { if (!Y.open) return; Y.open = false; E.sys._navPage = null; cls(E.sys, 'on', false); C.onSys(false, relock); }
 function sysAllowed(a) { return !a.walk || C.hud.mode === 'explore'; }
 function sysAct() {
-  const a = SYS[Y.i]; if (!a || !sysAllowed(a)) return;
+  const a = sysRows()[Y.i]; if (!a || !sysAllowed(a)) return;
   if (a.id === 'resume') return closeSys(true);
+  if (a.id === 'daily') { if (C.daily) { location.href = site(); return; } Y.page = 'dailyhub'; return renderSys(); }      // (in the challenge itself: back to the city — a page of its own: the borrowed pilgrim comes and goes with it)
+  if (a.id === 'support') { Y.page = 'support'; Y.j = 0; Y.codeMsg = ''; return renderSys(); }
   if (a.id === 'settings' || a.id === 'keys') { Y.page = a.id; Y.j = 0; return renderSys(); }
   if (a.id === 'pack' || a.id === 'road') { closeSys(false); if (C.canOpenMenu()) openMenu(a.id === 'road' ? 'road' : 'gear'); }
   if (a.id === 'unstuck') { closeSys(true); C.bus.emit('ui-run', { what: 'unstuck' }); }
@@ -587,7 +634,8 @@ function sysKey(k) {
   const dy = k === 'ArrowUp' || k === 'KeyW' ? -1 : k === 'ArrowDown' || k === 'KeyS' ? 1 : 0, dx = k === 'ArrowLeft' || k === 'KeyA' ? -1 : k === 'ArrowRight' || k === 'KeyD' ? 1 : 0, go = k === 'Enter' || k === 'NumpadEnter' || k === 'Space';
   if (k === 'Escape' && performance.now() - (Y.at || 0) < 350) return;      // (the very press that let the pointer go and opened this must not close it again)
   if (k === 'Escape' || k === 'Backspace') { if (Y.page === 'main') return closeSys(true); Y.page = 'main'; return renderSys(); }
-  if (Y.page === 'main') { if (dy) { const n = SYS.length; do { Y.i = (Y.i + dy + n) % n; } while (!sysAllowed(SYS[Y.i])); return renderSys(); } if (go) return sysAct(); return; }
+  if (Y.page === 'main') { const rs = sysRows(); if (dy) { const n = rs.length; do { Y.i = (Y.i + dy + n) % n; } while (!sysAllowed(rs[Y.i])); return renderSys(); } if (go) return sysAct(); return; }
+  if (Y.page === 'dailyhub' || Y.page === 'support') { navKey(E.sys, k); return; }      // (buttons, days, a box: the nearest one that way)
   if (Y.page === 'settings') { if (dy) { Y.j = (Y.j + dy + SETTINGS.length) % SETTINGS.length; return renderSys(); } if (dx) return sysAdjust(dx); if (go) return sysAdjust(1); return; }
   if (go) { Y.page = 'main'; renderSys(); }
 }
@@ -606,15 +654,28 @@ function renderSys() {
     foot = `<span>${kc('W')}${kc('S')}${t('foot.choose')}</span><span>${kc('A')}${kc('D')}${t('sys.foot.adjust')}</span><span data-back>${kc('Esc')}${t('sys.foot.back')}</span>`;
   } else if (Y.page === 'keys') {
     head = [t('sys.keys'), t('sys.keys.sub')];
-    body = `<div class="klist">${KEYS_HELP.map(([what, ks, only]) => `<div${only ? ` class="${only}only"` : ''}><span class="ks">${ks.map((x) => (x === '+' ? '<i>+</i>' : kc(x[0] === '@' ? t(x.slice(1)) : x, x))).join('')}</span><span>${t(what)}</span></div>`).join('')}</div>
+    if (isTouch()) body = `<div class="klist tl">${TOUCH_HELP.map(([g, d]) => `<div><span class="ks"><b class="tg">${g === '@wrathmagic' ? `${t('hud.wrath')} · ${t('hud.magic')}` : t(g)}</b></span><span>${t(d)}</span></div>`).join('')}</div>`;
+    else body = `<div class="klist">${KEYS_HELP.map(([what, ks, only]) => `<div${only ? ` class="${only}only"` : ''}><span class="ks">${ks.map((x) => (x === '+' ? '<i>+</i>' : kc(x[0] === '@' ? t(x.slice(1)) : x, x))).join('')}</span><span>${t(what)}</span></div>`).join('')}</div>
       <p class="fine">${t('keys.fine')}</p>`;
     foot = `<span data-back>${kc('Esc')}${t('sys.foot.back')}</span>`;
+  } else if (Y.page === 'dailyhub') {
+    head = [t('sys.daily'), t('sys.daily.sub')];
+    body = renderHub();
+    foot = `<span>${kc('W')}${kc('A')}${kc('S')}${kc('D')}${t('foot.choose')}</span><span>${kc('Enter')}${t('foot.confirm')}</span><span data-back>${kc('Esc')}${t('sys.foot.back')}</span>`;
+  } else if (Y.page === 'support') {
+    head = [t('sup.title'), t('sup.title.sub')];
+    body = renderSupport();
+    foot = `<span>${kc('W')}${kc('A')}${kc('S')}${kc('D')}${t('foot.choose')}</span><span>${kc('Enter')}${t('foot.confirm')}</span><span data-back>${kc('Esc')}${t('sys.foot.back')}</span>`;
   } else {
-    body = SYS.map((a, i) => `<div class="row main ${i === Y.i ? 'on' : ''} ${sysAllowed(a) ? '' : 'off'}" data-sys="${i}"><span class="nm">${t(a.name)}</span><span class="sc">${t(a.sub)}${sysAllowed(a) ? '' : t('sys.notNow')}</span></div>`).join('');
+    body = sysRows().map((a, i) => { const lv = C.daily && a.id === 'daily';      // (in the daily challenge, its row leads back to the city)
+      return `<div class="row main ${i === Y.i ? 'on' : ''} ${sysAllowed(a) ? '' : 'off'}" data-sys="${i}"><span class="nm">${t(lv ? 'sys.leave' : a.name)}</span><span class="sc">${t(lv ? 'sys.leave.sub' : a.sub)}${sysAllowed(a) ? '' : t('sys.notNow')}</span></div>`; }).join('');
     foot = `<span>${kc('W')}${kc('S')}${t('foot.choose')}</span><span>${kc('Enter')}${t('foot.confirm')}</span><span data-back>${kc('Esc')}${t('sys.foot.resume')}</span>`;
   }
   E.sys.innerHTML = `<div class="panel ${Y.page}"><div class="ttl"><div class="rule"></div><h2>${head[0]}</h2><div class="sc">${head[1]}</div></div><div class="rows">${body}</div><div class="foot">${foot}</div></div>`;
   const on = E.sys.querySelector('.row.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest' });
+  if (Y.page === 'dailyhub') hydrate(E.sys);
+  if (Y.page === 'dailyhub' || Y.page === 'support') navInit(E.sys, E.sys._navPage !== Y.page);
+  E.sys._navPage = Y.page;
 }
 
 /** The road leaf: which run this is, who along the road has fallen in it, and the two things that can be done about it. */
@@ -662,24 +723,26 @@ function importSave() {
 // ───────────────────────────────────────────────────────────── after the fight
 function foeOf(enemy) { const D = C.data; if (typeof enemy === 'string') return { id: enemy, ...(D.ENEMIES[enemy] || { name: enemy }) }; return enemy || C.hud.enemy || {}; }
 function showVictory({ tally, enemy } = {}) {
+  if (C.daily && !TEST) return showDailyResult(C.daily.finish(true));
   if (!tally) return;
   closeMenu(); S.pending.length = 0; E.tips.innerHTML = '';
-  const D = C.data, foe = foeOf(enemy), bonuses = tally.bonuses || [], fight = tally.xpFight ?? (tally.xpBase + bonuses.reduce((a, b) => a + (b.xp || 0), 0)), share = tally.share ?? tally.xpEach ?? 0;
+  const D = C.data, foe = foeOf(enemy), big = !!foe.id && (D.RUN.some((x) => x.id === foe.id && x.last) || (D.HIDDEN || []).some((x) => x.id === foe.id)), bonuses = tally.bonuses || [], fight = tally.xpFight ?? (tally.xpBase + bonuses.reduce((a, b) => a + (b.xp || 0), 0)), share = tally.share ?? tally.xpEach ?? 0;
   const items = tally.items.map((it) => { const d = D.ITEM[it.id] ? L.item(D.ITEM[it.id]) : { name: it.id };
     const right = it.wasMastered ? `<span class="was">${t('win.wasted')}</span>` : `<span class="num">+${fmt(it.gained)}</span>${it.mastered ? `<span class="u-seal" data-seal>${t('win.seal')}</span>` : ''}`;
     return `<div class="itm ${it.wasMastered ? 'waste' : ''}" data-i>${ico(it.id)}<div class="nm">${esc(d.name)}</div><div class="u-bar thin gold plain"><i class="ghost" style="width:${(it.after / it.max * 100).toFixed(1)}%"></i><i class="fill" style="width:${(it.before / it.max * 100).toFixed(1)}%" data-to="${(it.after / it.max * 100).toFixed(1)}"></i></div><div class="r">${right}</div></div>`; }).join('');
-  E.result.innerHTML = `<div class="u-tally"><div class="top"><div class="sc">${t('win.title.sub')}</div><h2>${t('win.title')}</h2>${foe.name ? `<div class="who">${esc(t('win.who', { name: L.foe(foe).name }))}</div>` : ''}</div><div class="rl"></div>
+  E.result.innerHTML = `<div class="u-tally"><div class="c1"><div class="top"><div class="sc">${t('win.title.sub')}</div><h2>${t('win.title')}</h2>${foe.name ? `<div class="who">${esc(t('win.who', { name: L.foe(foe).name }))}</div>` : ''}</div><div class="rl"></div>
     <div class="bon ${bonuses.length >= 3 ? 'two' : ''}"><div class="ln" data-l><span>${t('win.fight')}</span><span class="num">+${fmt(tally.xpBase)}</span></div>
     ${bonuses.map((b) => `<div class="ln" data-l><span>${esc(L.bridge(b.label, 'bonus'))}</span><span class="num">+${fmt(b.xp)}</span></div>`).join('')}</div>
     <div class="ln sum" data-l><span>${t('win.sum')}</span><span class="num">${fmt(fight)}</span></div>
-    <div class="part" data-p>${t('win.split')}<b class="num">${fmt(share)}</b></div>
+    </div><div class="c2"><div class="part" data-p>${t('win.split')}<b class="num">${fmt(share)}</b></div>
     <div class="its">${items}</div>
     <div class="net" data-net><span>${t('win.net')}<b class="num">${fmt(tally.xpTotal)}</b></span></div>
     <div class="lvl" data-lv><span class="u-loz"><b class="num" data-lvn>${tally.levelBefore}</b></span><div class="u-bar gold"><i class="fill" data-lvf style="width:${(tally.levelFrac.before * 100).toFixed(1)}%"></i></div><span class="t">${t('win.xp')}<span class="num" style="color:var(--paper);font-size:14px">+${fmt(tally.xpHero ?? tally.xpTotal)}</span></span></div>
     <div class="gains" data-g>${tally.pointsGained ? `<div>${t('win.points')}<span class="num">+${tally.pointsGained}</span></div>` : ''}<div>${coin()}${t('win.gold')}<span class="num" data-gold>+0</span></div></div>
-    <div class="u-go" data-go><span class="kc">Enter</span>${t('win.go')}${tally.pointsGained ? `<small>${t('win.go.points')}</small>` : ''}</div></div>`;
-  hydrate(E.result);
-  S.result = { t: TEST && TEST.frozen ? 99 : 0, tally, done: false, lv: tally.levelFrac.before, lvTarget: (tally.levelAfter - tally.levelBefore) + tally.levelFrac.after };
+    ${big ? `<div class="u-share" data-share data-nav><span class="u-btn second">${t('win.share')}</span></div>` : ''}
+    <div class="u-go" data-go data-nav data-nav-default><span class="kc">Enter</span>${t('win.go')}${tally.pointsGained ? `<small>${t('win.go.points')}</small>` : ''}</div></div></div>`;
+  hydrate(E.result); navInit(E.result, true);
+  S.result = { t: TEST && TEST.frozen ? 99 : 0, tally, done: false, share: big ? { text: t('share.win', { foe: L.foe(foe).name, n: C.game.blood }) } : null, lv: tally.levelFrac.before, lvTarget: (tally.levelAfter - tally.levelBefore) + tally.levelFrac.after };
   cls(E.result, 'on', true);
 }
 function stepResult(dt) {
@@ -703,6 +766,7 @@ function stepResult(dt) {
   if (r.t > t3 + 1.0) { cls(one('[data-go]'), 'in', true); if (r.lv >= r.lvTarget) r.done = true; }
 }
 function showFallen({ enemy, last, blood } = {}) {
+  if (C.daily && !TEST) return showDailyResult(C.daily.finish(false));
   closeMenu(); S.pending.length = 0; E.tips.innerHTML = '';
   const foe = foeOf(enemy);
   // felled on the road: fight it again, or walk this run again from the headland. Felled by the last of them: the run is over, and the next begins.
@@ -795,6 +859,250 @@ function hudMock(rank = 3) {
 }
 
 // ───────────────────────────────────────────────────────────── entry points
+// ───────────────────────────────────────────────────────────── choosing with the keys, wherever the choices are buttons
+// (the daily page, the maker's page, a try's result, a victory worth telling of): the chosen one glows; the arrows or W A S D move
+// to the nearest one that way, Enter takes it — and a controller's d-pad and A do the same (gamepad.js presses these keys).
+// The pointer, passing over one, chooses it too, so the keys and the mouse never disagree.
+const navItems = (root) => [...root.querySelectorAll('[data-nav]')].filter((n) => n.offsetParent);
+const navCur = (root) => root.querySelector('.navon');
+const navId = (n) => n.dataset.d || n.dataset.dh || n.dataset.day || (n.dataset.sup ? n.dataset.sup + (n.dataset.url || '') : '') || (n.matches('[data-code]') ? 'code' : n.matches('[data-share]') ? 'share' : n.matches('[data-go]') ? 'go' : '');
+function navSet(root, n) {
+  for (const m of root.querySelectorAll('.navon')) if (m !== n) m.classList.remove('navon');
+  if (!n) return; n.classList.add('navon'); root._nav = navId(n);
+  const row = n.closest('[data-supr]'); if (row) { Y.j = +row.dataset.supr; for (const r of root.querySelectorAll('[data-supr]')) cls(r, 'on', r === row); }
+  if (n.scrollIntoView) n.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+function navInit(root, fresh = false) {
+  if (fresh) root._nav = null; else if (navCur(root) && navCur(root).offsetParent) return;
+  const items = navItems(root), was = root._nav && items.find((n) => navId(n) === root._nav);
+  navSet(root, was || root.querySelector('[data-nav-default]') || items[0]);
+}
+function navMove(root, dx, dy) {
+  const cur = navCur(root); if (!cur) return navInit(root);
+  const items = navItems(root), box = (n) => n.getBoundingClientRect(), a = box(cur), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+  const row = cur.closest('[data-navrow]');
+  if (row) {      // a page of rows (the maker's): W S from row to row, onto the one nearest across; A D along the row
+    if (dy) {
+      const rows = [...root.querySelectorAll('[data-navrow]')].filter((r) => items.some((n) => r.contains(n))), to = rows[rows.indexOf(row) + dy]; if (!to) return;
+      let best = null, bd = 1e9; for (const n of items) if (to.contains(n)) { const b = box(n), d = Math.abs(b.left + b.width / 2 - ax); if (d < bd) { bd = d; best = n; } }
+      return navSet(root, best);
+    }
+    const mine = items.filter((n) => row.contains(n)).sort((p, q) => box(p).left - box(q).left), to = mine[mine.indexOf(cur) + dx]; if (to) navSet(root, to); return;
+  }
+  let best = null, bs = 1e9;      // elsewhere: the nearest one that way, within a fair cone of it (right at the edge stays put)
+  for (const n of items) {
+    if (n === cur) continue; const b = box(n), bx = b.left + b.width / 2, by = b.top + b.height / 2;
+    const along = (bx - ax) * dx + (by - ay) * dy, across = Math.abs((bx - ax) * dy) + Math.abs((by - ay) * dx);
+    if (along <= 4 || across > along * 1.2) continue; const score = along + across * 2.4; if (score < bs) { bs = score; best = n; }
+  }
+  if (best) navSet(root, best);
+}
+function navKey(root, code) {
+  const dx = code === 'ArrowLeft' || code === 'KeyA' ? -1 : code === 'ArrowRight' || code === 'KeyD' ? 1 : 0, dy = code === 'ArrowUp' || code === 'KeyW' ? -1 : code === 'ArrowDown' || code === 'KeyS' ? 1 : 0;
+  if (dx || dy) { navMove(root, dx, dy); return true; }
+  if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space') { const n = navCur(root) || (navInit(root), navCur(root)); if (n) { if (n.tagName === 'INPUT') n.focus(); else n.click(); } return true; }
+  return false;
+}
+const navFoot = (back) => { const kc = (x) => `<span class="kc">${x}</span>`; return `<span>${kc('W')}${kc('A')}${kc('S')}${kc('D')}${t('foot.choose')}</span><span>${kc('Enter')}${t('foot.confirm')}</span><span>${kc('Esc')}${t(back)}</span>`; };
+
+// ───────────────────────────────────────────────────────────── the daily challenge (daily.js), and passing the game on (share.js)
+function dayDate(key) { const [y, m, d] = key.split('-').map(Number); try { return new Date(y, m - 1, d).toLocaleDateString(document.documentElement.lang || undefined, { month: 'long', day: 'numeric', weekday: 'short' }); } catch { return key; } }
+const dayFoe = (cfg) => L.foe(cfg.foe).name;
+/** Before the day's fight, over the title until the walk begins: the foe and its rank, the rule of the day, the five pieces. */
+function showDailyIntro() {
+  const D = C.daily, cfg = D.cfg, today = D.today;
+  const gear = (C.data.SLOTS || []).map((sl) => { const id = cfg.equipped[sl.id || sl], it = C.data.ITEM[id]; return it ? `<div class="gi">${ico(id)}<span>${esc(L.item(it).name)}</span></div>` : ''; }).join('');
+  E.daily.innerHTML = `<div class="card intro"><div class="sc">${esc(t('daily.kicker', { n: cfg.n }))}</div><h2>${esc(dayDate(cfg.key))}</h2>
+    <div class="foe"><span class="u-loz big"><b class="num">${cfg.rank}</b></span><div><div class="nm">${esc(dayFoe(cfg))}</div><div class="sc">${esc(t('daily.rank', { n: cfg.rank }))}</div></div></div>
+    <div class="rl"><span class="k">${esc(t('daily.rule'))}</span><b>${esc(t('rule.' + cfg.rule))}</b><span class="h">${esc(t('rule.' + cfg.rule + '.help'))}</span></div>
+    <div class="gk">${esc(t('daily.gear'))}</div><div class="gear">${gear}</div>
+    ${D.vs ? `<div class="vs">${esc(t('daily.vs', { time: mmss(D.vs) }))}</div>` : ''}${today && today.won ? `<div class="done">${esc(t('daily.done', { time: mmss(today.best) }))}</div>` : ''}</div>`;
+  hydrate(E.daily); S.daily = 'intro'; E.daily.className = 'u-daily on intro';
+}
+function showDailyResult(rec) {
+  closeMenu(); S.pending.length = 0; E.tips.innerHTML = ''; S.dRec = rec; S.daily = 'result'; S.dCard = null;
+  renderDailyResult(); E.daily.className = 'u-daily on result';
+  makeCard(rec).then((blob) => { if (S.dRec !== rec || !blob) return; S.dCard = blob; const img = E.daily.querySelector('[data-card]'); if (img) { if (S.dCardUrl) URL.revokeObjectURL(S.dCardUrl); S.dCardUrl = URL.createObjectURL(blob); img.src = S.dCardUrl; img.closest('.pic').classList.add('ready'); } }).catch((e) => console.warn('card', e));
+}
+/**
+ * How the try went. The picture is the share itself — a frame of this fight with the result set on it (makeCard) — and
+ * beside it what the picture does not say: what the day gave, the days in a row, and how to send it or go again.
+ */
+function renderDailyResult() {
+  const D = C.daily, cfg = D.cfg, rec = S.dRec; if (!rec) return;
+  const head = rec.won ? t('daily.won') : rec.timeUp ? t('daily.timeup') : t('daily.lost');
+  const vs = D.vs && rec.won ? (rec.time <= D.vs ? t('daily.faster', { s: Math.round(D.vs - rec.time) }) : t('daily.slower', { s: Math.round(rec.time - D.vs) })) : '';
+  const next = MILESTONES.find(([n]) => n > (rec.wins || 0));
+  const reward = rec.first ? `<div class="rw"><b>${esc(t('daily.first'))}</b><span class="g">${coin()}${esc(t('daily.gold', { n: fmt(rec.gold) }))}</span>${rec.items.map((id) => `<span class="it">${ico(id)}<span>${esc(t('daily.item', { name: L.item(C.data.ITEM[id]).name }))}</span></span>`).join('')}</div>` : '';
+  const streak = [rec.streak > 0 ? t('daily.streak', { n: rec.streak }) : '', rec.wins > 0 ? t('daily.wins', { n: rec.wins }) : '', next ? t('daily.next', { n: next[0] - (rec.wins || 0) }) : ''].filter(Boolean).map(esc).join(' · ');
+  E.daily.innerHTML = `<div class="res2 ${rec.won ? 'won' : 'lost'}">
+    <div class="pic"><img data-card alt=""><div class="wait"><i></i></div></div>
+    <div class="side"><div class="sc">${esc(t('daily.kicker', { n: cfg.n }))}</div><div class="rule"></div><h2>${esc(head)}</h2>
+      <div class="big"><span class="num">${mmss(rec.time)}</span><small>${esc(t('daily.try', { n: rec.tries }))}</small></div>
+      ${vs ? `<div class="vs">${esc(vs)}</div>` : ''}
+      <div class="nums">${esc(t('daily.stats', { p: rec.parries, g: rec.great, d: rec.dodges, b: rec.blocks, h: rec.hurts }))}</div>
+      ${reward}${streak ? `<div class="streak">${streak}</div>` : ''}
+      <div class="acts"><span class="u-btn" data-d="share" data-nav>${esc(t('daily.share'))}</span><span class="u-btn second" data-d="x" data-nav>${esc(t('daily.x'))}</span></div>
+      <div class="acts small"><span class="u-btn second" data-d="save" data-nav>${esc(t('daily.save'))}</span><span class="u-btn second" data-d="copy" data-nav>${esc(t('daily.copy'))}</span></div>
+      <div class="msg" data-dmsg></div>
+      <div class="acts2"><span class="u-btn" data-d="retry" data-nav data-nav-default>${esc(t('daily.retry'))}</span><span class="u-btn second" data-d="leave" data-nav>${esc(t('daily.leave'))}</span></div>
+      <div class="foot">${navFoot('daily.leave')}</div></div></div>`;
+  hydrate(E.daily); navInit(E.daily, true);
+  if (S.dCard && S.dCardUrl) { const img = E.daily.querySelector('[data-card]'); img.src = S.dCardUrl; img.closest('.pic').classList.add('ready'); }
+}
+/** What a shared result says: the day, the foe and its rule, the time and the tries, the squares, and the day's address (with this time to beat). */
+function dailyShare() {
+  const D = C.daily, cfg = D.cfg, rec = S.dRec || D.last || {};
+  const lines = [t('share.daily.head', { n: cfg.n, date: dayDate(cfg.key) }), t('share.daily.foe', { foe: dayFoe(cfg), rank: cfg.rank, rule: t('rule.' + cfg.rule) }),
+    rec.won ? t('share.daily.won', { time: mmss(rec.time), n: rec.tries || 1 }) : t('share.daily.lost', { n: rec.tries || 1 }),
+    t('share.daily.stats', { p: rec.parries || 0, g: rec.great || 0, h: rec.hurts || 0 }), ...squares(rec.strip), t('share.daily.call')];
+  return { text: lines.filter(Boolean).join('\n'), url: D.url(home(), rec) };
+}
+const VIA = (LINKS.x.match(/(?:x|twitter)\.com\/([A-Za-z0-9_]+)/) || [])[1] || '';
+async function dailyAct(what) {
+  const D = C.daily; if (!D) return;
+  if (what === 'retry') return dailyRetry();
+  if (what === 'leave') { location.href = site(); return; }
+  const { text, url } = dailyShare(), msg = E.daily.querySelector('[data-dmsg]'), say = (k) => { if (msg) { msg.textContent = t(k); again(msg, 'go'); } }, name = `unstained-city-daily-${D.cfg.key}.png`;
+  if (what === 'x') { if (S.dCard) copyImage(S.dCard).then((ok) => { if (ok) say('daily.xhint'); }); return postX(text, url, VIA); }      // (the picture onto the clipboard first: pasted into the post, it goes with it)
+  if (what === 'copy') return say((await copy(url)) ? 'daily.copied' : 'daily.failed');
+  if (what === 'save') { if (S.dCard) { download(S.dCard, name); say('daily.saved'); } return; }
+  if (S.dCard) { const r = await shareImage({ blob: S.dCard, name, title: t('share.title'), text, url }); if (r === 'copied') say('daily.imgcopied'); else if (r === 'saved') say('daily.saved'); return; }
+  const r = await shareTo({ title: t('share.title'), text, url }); if (r === 'copied') say('daily.copied'); else if (r === 'failed') say('daily.failed');
+}
+/** A frame of the fight as drawn (main.js snap), cut to the card's shape around its middle, for the card's background. */
+function grabShot(cv) {
+  const W = 1200, H = 675, o = document.createElement('canvas'); o.width = W; o.height = H; const g = o.getContext('2d');
+  const k = Math.max(W / cv.width, H / cv.height) * 1.16, w = cv.width * k, h = cv.height * k;      // (a little closer, and the foe set right of the middle: the words take the left)
+  g.drawImage(cv, W * 0.62 - w / 2, H * 0.5 - h / 2, w, h); return o;
+}
+const SQ_COLOR = { G: '#e9c14a', P: '#5dbb62', D: '#4f94e3', B: '#ddd6c6', H: '#d4493c' };
+/**
+ * The share card (1200 × 675, for X and anywhere a picture goes): the fight's own frame, darkened where the words stand;
+ * a gold hairline frame; the day, the foe and its rank and rule, the result and the time set large, the blows met as
+ * lozenges, and the address. In the player's language and the page's own type.
+ */
+async function makeCard(rec) {
+  const D = C.daily, cfg = D.cfg, W = 1200, H = 675, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+  const fam = getComputedStyle(document.body).fontFamily, F = (px) => `400 ${px}px ${fam}`, ls = (v) => { if ('letterSpacing' in g) g.letterSpacing = v; };
+  const kicker = t('daily.kicker', { n: cfg.n }), date = dayDate(cfg.key), foe = dayFoe(cfg), sub = `${t('daily.rank', { n: cfg.rank })} · ${t('rule.' + cfg.rule)}`;
+  const head = rec.won ? t('daily.won') : rec.timeUp ? t('daily.timeup') : t('daily.lost'), time = mmss(rec.time), tries = t('daily.try', { n: rec.tries || 1 });
+  const stats = t('share.daily.stats', { p: rec.parries || 0, g: rec.great || 0, h: rec.hurts || 0 }), call = t('share.daily.call'), host = home().replace(/^https?:\/\//, '').replace(/\/$/, '');
+  try { await Promise.all([16, 21, 30, 58, 124].map((px) => document.fonts.load(F(px), kicker + date + foe + sub + head + time + tries + stats + call))); } catch { /* the stack's next face */ }
+  const gold = '#d8c597', goldB = '#f1d99c', paper = '#f0e8d6', muted = '#b9b09a', dim = '#8d8573';
+  if (S.dShot) g.drawImage(S.dShot, 0, 0, W, H);
+  else { const b = g.createLinearGradient(0, 0, W, H); b.addColorStop(0, '#231c14'); b.addColorStop(1, '#070605'); g.fillStyle = b; g.fillRect(0, 0, W, H); }
+  let gr = g.createLinearGradient(0, 0, W * 0.7, 0); gr.addColorStop(0, 'rgba(9,8,6,0.92)'); gr.addColorStop(0.55, 'rgba(9,8,6,0.66)'); gr.addColorStop(1, 'rgba(9,8,6,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  gr = g.createLinearGradient(0, H * 0.45, 0, H); gr.addColorStop(0, 'rgba(9,8,6,0)'); gr.addColorStop(1, 'rgba(9,8,6,0.78)'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  const vg = g.createRadialGradient(W * 0.62, H * 0.46, H * 0.3, W * 0.62, H * 0.46, W * 0.78); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.5)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
+  const loz = (x, y, r, fill) => { g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); if (fill) { g.fillStyle = fill; g.fill(); } else g.stroke(); };
+  g.lineWidth = 1; g.strokeStyle = 'rgba(216,197,151,0.6)'; g.strokeRect(24.5, 24.5, W - 49, H - 49); g.strokeStyle = 'rgba(216,197,151,0.2)'; g.strokeRect(31.5, 31.5, W - 63, H - 63);
+  for (const [x, y] of [[24.5, 24.5], [W - 24.5, 24.5], [24.5, H - 24.5], [W - 24.5, H - 24.5]]) loz(x, y, 6, gold);
+  const fit = (text, px, maxW) => { let s = px; g.font = F(s); while (s > 18 && g.measureText(text).width > maxW) { s -= 2; g.font = F(s); } return s; };
+  const X0 = 78; g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+  g.fillStyle = gold; g.font = F(16); ls('4px'); g.fillText(kicker, X0, 92); ls('0px');
+  g.fillStyle = muted; g.font = F(21); g.fillText(date, X0, 126);
+  g.strokeStyle = 'rgba(216,197,151,0.45)'; g.beginPath(); g.moveTo(X0, 150.5); g.lineTo(X0 + 64, 150.5); g.stroke(); loz(X0 + 72, 150.5, 3.5, gold);
+  g.fillStyle = paper; fit(foe, 58, 600); g.fillText(foe, X0, 222);
+  g.fillStyle = muted; fit(sub, 22, 600); g.fillText(sub, X0, 260);
+  g.fillStyle = rec.won ? goldB : '#e3a48f'; g.font = F(30); ls('6px'); g.fillText(head, X0, 352); ls('0px');
+  g.fillStyle = paper; g.font = F(124); g.fillText(time, X0 - 4, 470); const tw = g.measureText(time).width;
+  g.fillStyle = dim; g.font = F(21); g.fillText(tries, X0 + tw + 18, 468);
+  const strip = [...String(rec.strip || '')].slice(0, 48); let sx = X0 + 9, sy = 514;
+  strip.forEach((c, i) => { if (i && i % 24 === 0) { sx = X0 + 9; sy += 24; } loz(sx, sy, 8, SQ_COLOR[c] || '#666'); sx += 22; });
+  g.fillStyle = muted; g.font = F(18); g.fillText(stats, X0, strip.length > 24 ? 584 : 562);
+  g.textAlign = 'right'; g.fillStyle = goldB; fit(call, 24, 420); g.fillText(call, W - 70, H - 84); g.fillStyle = dim; g.font = F(17); ls('2px'); g.fillText(host, W - 70, H - 56); ls('0px');
+  return new Promise((ok) => cv.toBlob((b) => ok(b), 'image/png'));
+}
+/**
+ * The page of the daily challenge (C, the badge, or Esc → 每日挑战): today's fight and how it went, the last four weeks
+ * (a day won, a day tried, a day missed — any of them can be played again), and the pieces this place gives and whether
+ * the player has them.
+ */
+function renderHub() {
+  const D = C.data, home = C.game.home, days = home.daily || {}, today = dateKey(), cfg = S.todayCfg || (S.todayCfg = dailyConfig(today)), rec = days[today] || {};
+  const gear = SLOTS_OF(cfg).map((id) => `<span class="gi" title="${esc(L.item(D.ITEM[id]).name)}">${ico(id)}</span>`).join('');
+  const st = rec.won ? t('dh.won', { time: mmss(rec.best), n: rec.tries || 1 }) : rec.tries ? t('dh.tried', { n: rec.tries }) : t('dh.none');
+  const mon = (() => { const d = new Date(); const back = (d.getDay() + 6) % 7; return shiftKey(today, -(21 + back)); })();
+  const lang = document.documentElement.lang || undefined, wd = [...Array(7)].map((_, i) => { try { return new Date(2026, 10, 30 + i).toLocaleDateString(lang, { weekday: 'narrow' }); } catch { return ''; } });
+  const cells = [...Array(28)].map((_, i) => {
+    const k = shiftKey(mon, i), r = days[k] || {}, off = k > today || dayIndex(k) < 0, c = off ? 'off' : r.won ? 'won' : r.tries ? 'tried' : 'none';
+    return `<i class="${c}${k === today ? ' today' : ''}"${off ? '' : ` data-day="${k}" data-nav`} title="${esc(dayDate(k))}${r.won ? ' · ' + mmss(r.best) : ''}"><span class="num">${+k.slice(8)}</span></i>`;
+  }).join('');
+  const wins = winsOf(days), streak = streakOf(days, today);
+  const piece = (id, note) => { const got = !!home.inv[id]; return `<div class="pc ${got ? 'got' : ''}">${ico(id)}<div><div class="nm">${esc(L.item(D.ITEM[id]).name)}</div><div class="sc">${esc(got ? t('dh.got') : note)}</div></div>${got ? '<span class="ck"></span>' : ''}</div>`; };
+  return `<div class="dh"><div class="today">
+      <div class="k">${esc(t('dh.today', { date: dayDate(today), n: cfg.n }))}</div>
+      <div class="foe"><span class="u-loz big"><b class="num">${cfg.rank}</b></span><div><div class="nm">${esc(dayFoe(cfg))}</div><div class="sc">${esc(t('daily.rank', { n: cfg.rank }))}</div></div></div>
+      <div class="rl"><b>${esc(t('rule.' + cfg.rule))}</b><span>${esc(t('rule.' + cfg.rule + '.help'))}</span></div>
+      <div class="gear">${gear}</div>
+      <div class="st ${rec.won ? 'won' : ''}">${esc(st)}</div>
+      <span class="u-btn" data-dh="go" data-nav data-nav-default>${esc(t('dh.go'))}</span></div>
+    <div class="rec">
+      <div class="k">${esc(t('dh.rec'))}<span class="v">${esc([streak > 0 ? t('daily.streak', { n: streak }) : '', t('daily.wins', { n: wins })].filter(Boolean).join(' · '))}</span></div>
+      <div class="cal"><div class="wd">${wd.map((x) => `<span>${esc(x)}</span>`).join('')}</div><div class="days">${cells}</div></div>
+      <div class="lg"><span><i class="won"></i>${esc(t('dh.lg.won'))}</span><span><i class="tried"></i>${esc(t('dh.lg.tried'))}</span><span><i class="none"></i>${esc(t('dh.lg.none'))}</span><span class="hint">${esc(t('dh.past'))}</span></div>
+      <div class="k">${esc(t('dh.rewards'))}</div>
+      <div class="pcs">${MILESTONES.map(([n, id]) => piece(id, t('dh.need', { n, have: Math.min(wins, n) }))).join('')}</div>
+      <div class="k">${esc(t('dh.supp'))}</div>
+      <div class="pcs">${piece('h_follow', t('dh.code.follow'))}${piece('r_patron', t('dh.code.patron'))}</div></div></div>`;
+}
+const SLOTS_OF = (cfg) => ['weapon', 'shield', 'helm', 'armor', 'ring'].map((sl) => cfg.equipped[sl]).filter(Boolean);
+/** The badge's second line: today's foe, or that today is won (and how fast). */
+function badgeDaily() { const today = dateKey(), r = (C.game.home.daily || {})[today], cfg = S.todayCfg || (S.todayCfg = dailyConfig(today)); return r && r.won ? [t('badge.daily.done', { time: mmss(r.best) }), true] : [t('badge.daily.todo', { foe: dayFoe(cfg) }), false]; }
+
+/** Again: the foe up at its post at the day's rank, the pilgrim before it, whole, and the walk (and the pointer) taken up again. */
+async function dailyRetry() {
+  const D = C.daily, d = D && D.duel; if (!d) return;
+  S.daily = null; S.dRec = null; E.daily.className = 'u-daily'; E.daily.innerHTML = '';
+  d.fall = null; d.slowT = 0; d.slowK = 1; d.endRun = null; d.gearPending = null; d.pl.stun = 0; d.vm.lower(false); d.vm.block(false);
+  if (d.mode === 'duel') d.disengage(); d.mode = 'explore'; C.hud.mode = 'explore';
+  await d.goto(D.cfg.enc);
+  C.onSys(false, true);
+}
+/** The day's clock over the fight: the seconds it has taken, or those left when the rule of the day is the clock. */
+function dailyHud() {
+  if (S.daily === 'intro') { const tt = document.getElementById('title'); if (!tt || tt.classList.contains('gone')) { S.daily = null; E.daily.className = 'u-daily'; E.daily.innerHTML = ''; } }
+  const d = C.daily.duel, on = !!d && C.hud.mode === 'duel'; cls(E.dclock, 'on', on); if (!on) return;
+  const left = C.daily.left, txt = left != null ? mmss(Math.ceil(left)) : mmss(d.stats.t);
+  if (txt !== S.dclock) { S.dclock = txt; E.dclock.textContent = txt; cls(E.dclock, 'low', left != null && left < 15); }
+}
+/** On the title, out of the challenge: today's, and who it is against, one click away. */
+function titleDaily() {
+  const tt = document.getElementById('title'); if (!tt || !C || C.daily || TEST) return;
+  let a = document.getElementById('tdaily');
+  if (!a) { a = document.createElement('a'); a.id = 'tdaily'; a.href = site() + '?daily'; a.addEventListener('pointerdown', (e) => e.stopPropagation()); tt.appendChild(a); }      // (not a click into the city)
+  const cfg = S.todayCfg || (S.todayCfg = dailyConfig(dateKey()));
+  a.textContent = t('daily.title.link', { foe: dayFoe(cfg) });
+}
+/** A victory over the last foe of the road, or over one of the hidden: told in a line, with the game's address. */
+async function shareWin() { const r = S.result; if (!r || !r.share) return; const x = await shareTo({ title: t('share.title'), text: r.share.text, url: home() }); if (x === 'copied') toast(t('daily.copied')); }
+
+// the system menu's page for the maker: pass the game on, follow, tip, and a word typed in for a piece (codes.js)
+function supportRows() { const rows = [{ id: 'share' }]; if (LINKS.x) rows.push({ id: 'x', url: LINKS.x }); for (const tp of LINKS.tips || []) if (tp && tp.url) rows.push({ id: 'tip', url: tp.url, name: tp.name || '' }); rows.push({ id: 'code' }); return rows; }
+function renderSupport() {
+  return supportRows().map((r, j) => { const on = j === Y.j ? 'on' : '';
+    if (r.id === 'share') return `<div class="row sup ${on}" data-supr="${j}" data-navrow><span class="nm">${t('sup.share')}<small>${t('sup.share.help')}</small></span><span class="opts"><b data-sup="share" data-nav data-nav-default>${t('sup.btn.share')}</b><b data-sup="postx" data-nav>X</b><b data-sup="copy" data-nav>${t('sup.btn.copy')}</b></span></div>`;
+    if (r.id === 'code') return `<div class="row sup code ${on}" data-supr="${j}" data-navrow><span class="nm">${t('sup.code')}<small>${t('sup.code.help')}</small></span><span class="ctl code"><input data-code data-nav type="text" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${esc(t('sup.code.ph'))}" value="${esc(Y.code || '')}"><b data-sup="redeem" data-nav>${t('sup.code.go')}</b></span></div><div class="supmsg" data-codemsg>${esc(Y.codeMsg || '')}</div>`;
+    return `<div class="row sup ${on}" data-supr="${j}" data-navrow><span class="nm">${r.id === 'x' ? t('sup.x') : esc(t('sup.tip', { name: r.name }))}<small>${t(r.id === 'x' ? 'sup.x.help' : 'sup.tip.help')}</small></span><span class="opts"><b data-sup="open" data-url="${esc(r.url)}" data-nav>${t('sup.open')}</b></span></div>`;
+  }).join('');
+}
+function supportAct() { const r = supportRows()[Y.j]; if (!r) return; if (r.id === 'share') return shareGame('share'); if (r.id === 'code') { const i = E.sys.querySelector('[data-code]'); if (i) { navSet(E.sys, i); i.focus(); } return; } openUrl(r.url); }
+function supMsg(s) { Y.codeMsg = s; const n = E.sys.querySelector('[data-codemsg]'); if (n) { n.textContent = s; again(n, 'go'); } }
+async function shareGame(how = 'share') {
+  const text = t('share.game'), url = home();
+  if (how === 'postx') return postX(text, url);
+  if (how === 'copy') return supMsg(t((await copy(url)) ? 'daily.copied' : 'daily.failed'));
+  const r = await shareTo({ title: t('share.title'), text, url }); if (r === 'copied') supMsg(t('daily.copied')); else if (r === 'failed') supMsg(t('daily.failed'));
+}
+async function supportRedeem() {
+  const i = E.sys.querySelector('[data-code]'); if (!i) return; Y.code = i.value;
+  const r = await redeem(C.game, i.value); if (r.why === 'empty') { navSet(E.sys, i); i.focus(); return; }      // (nothing typed yet: the box, to type in)
+  const names = (r.items || []).map((id) => (C.data.ITEM[id] ? L.item(C.data.ITEM[id]).name : id)).join(L.script === 'cjk' ? '、' : ', ');
+  if (r.ok) { Y.code = ''; i.value = ''; supMsg(t('sup.code.ok', { name: names }) + (C.daily ? ' · ' + t('sup.code.daily') : '')); refreshIcons(); }
+  else supMsg(t(r.why === 'used' ? 'sup.code.used' : 'sup.code.bad', { name: names }));
+}
+
 /**
  * ctx: { game, hud, bus, data, icons: { get(id) → Promise<string|null> }, canOpenMenu() → bool, onMenu(open: bool) }
  */
@@ -802,7 +1110,8 @@ export function initUI(ctx) {
   C = ctx; L.use(ctx.data); build(); bind(); padMode();      // (a controller may have been picked up while the world was loading)
   const q = new URLSearchParams(location.search), t = q.get('uitest');
   if (t) startTest(t, q);
-  if (typeof window !== 'undefined') window.__ui = { M, S, Y, openMenu, closeMenu, openSys, closeSys, toast, word, number, refreshIcons };
+  if (C.daily && !TEST) showDailyIntro(); else titleDaily();
+  if (typeof window !== 'undefined') window.__ui = { M, S, Y, openMenu, closeMenu, openSys, closeSys, toast, word, number, refreshIcons, dailyShare, dailyAct };
 }
 export function updateUI(dt) {
   if (!C) return;
@@ -811,4 +1120,5 @@ export function updateUI(dt) {
   syncHud(dt);
   if (dirty) { dirty = false; if (M.open) renderMenu(); }
   if (S.result) stepResult(dt);
+  if (C.daily) dailyHud();
 }

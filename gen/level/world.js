@@ -12,6 +12,7 @@ import { walls } from './walls.js';
 import { dungeon } from './dungeon.js';
 import { eastTerrace } from './east.js';
 import { seaStair, MH, HAREAS } from './harbour.js';
+import { provingGround, PG_AREA, PG_META } from './arena.js';
 
 export function buildWorld(args = {}) {
   const m = new Mesh();
@@ -31,6 +32,7 @@ export function buildWorld(args = {}) {
   add('keep', keep, MU);
   add('east', eastTerrace, MU);
   add('harbour', seaStair, MH);
+  add('arena', provingGround);
   add('headland', headland);
   if (want('dress')) { const t0 = Date.now(), d = dress(m.anchors.slice()); if (args.verbose) console.log(`  dress     ${String(d.triCount).padStart(8)} tris  ${Date.now() - t0} ms`); m.add(d); }
   const Z1 = BRIDGE.z1, e = 1.7, u = (xu, zu, y = 0) => { const p = U(xu, zu, y + e); return [+p[0].toFixed(2), +p[1].toFixed(2), +p[2].toFixed(2)]; };
@@ -39,8 +41,12 @@ export function buildWorld(args = {}) {
     shadowBox: [[-130, -76, -115], [110, 84, Z1 + 82]],
     glassBox: [[-82, 11, -84], [46, 52, 10]],
     sea: SEA, u: { o: UO, phi: PHI },
+    // the arena (arena.js): tools/pack-plan.js brings what lies within r of it in with the start, so a daily link starts as soon as the title does
+    arena: PG_META,
     // named places: boxes [x0,y0,z0,x1,y1,z1] in the world frame ('w') or the upper-ward frame ('u', y measured from the upper ward)
     areas: [
+      // the arena of the daily challenge on its sea stack (arena.js): off the road, nothing else near it
+      PG_AREA,
       // under the citadel (before the others: nothing else overlaps these, but the first match wins)
       { name: '地牢', sub: 'THE UNDERCROFT', f: 'w', box: [-19.4, -9, -12.2, -7.8, 4.2, 12.3] },
       { name: '牢房', sub: 'THE GAOL', f: 'w', box: [-48.4, -9, -12.4, -19.4, -2, -2.6] },

@@ -1,9 +1,10 @@
 {
   "name": "the-unstained-city",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "无垢城 · The Unstained City — a first-person Gothic duel game in the browser",
+  "homepage": "https://unstained.io",
   "scripts": {
     "start": "node serve.js",
     "release": "bash tools/release.sh"

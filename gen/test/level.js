@@ -2,6 +2,7 @@
 import { buildWorld } from '../level/world.js';
 import { preview } from '../lib/raster.js';
 import { U } from '../level/site.js';
+import { A2W, PG } from '../level/arena.js';
 const args = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => { const [k, v] = a.slice(2).split('='); return [k, v ?? true]; }));
 const names = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const V = {
@@ -28,6 +29,15 @@ const V = {
   c17: { eye: [0, 1.8, 120], target: [-6, 3, 90], fov: 75 }, c18: { eye: U(-38, 6, 1.7), target: U(-13, 4, 4), fov: 75 }, c19: { eye: U(22, -18, 1.7), target: U(5, -32, 10), fov: 75 }, c20: { eye: [-8, 13.7, 4], target: [10, 14, -12], fov: 75 },
   d1: { eye: U(0, 16.5, 1.7), target: U(0, 12, 4.6), fov: 60 }, d2: { eye: [0, 1.7, 66], target: [-2.6, 2.5, 60], fov: 75 }, d3: { eye: U(0.5, 11.4, 1.7), target: U(0.2, 13.4, 5.4), fov: 70 },
   north: { eye: [-90, 70, -190], target: [-20, 15, -30], fov: 42 },
+  // the Proving Ground (arena.js): from where the pilgrim is set down, at the foe's post with the citadel behind; the arcade
+  // seen from the heart; from above; from the parvis across the water
+  pg: { eye: A2W(-PG.stand, 1.68, 0), target: A2W(0, 2.6, 0), fov: 65 },
+  pgback: { eye: A2W(9, 1.68, 0), target: A2W(-14, 5, 0), fov: 70 },
+  pgside: { eye: A2W(2, 1.68, -9), target: A2W(-3, 5, 13), fov: 70 },
+  pgair: { eye: A2W(-38, 34, -44), target: A2W(0, 1, 0), fov: 50 },
+  pgplan: { eye: A2W(0, 300, 0), target: A2W(0.01, 0, 0), ortho: 42 },
+  pgparvis: { eye: U(-46, -30, 1.7), target: A2W(0, 4, 0), fov: 45 },
+  pgbridge: { eye: [-4, 1.7, 112], target: A2W(0, 4, 0), fov: 40 },
 };
 const t0 = Date.now(), { mesh } = buildWorld(args);
 console.log('built', mesh.triCount, 'tris in', Date.now() - t0, 'ms');
