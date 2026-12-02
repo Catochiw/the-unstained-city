@@ -6,6 +6,25 @@
 Versions read MAJOR.MINOR.PATCH ([Semantic Versioning](https://semver.org/)): a fix bumps the patch, new content the minor;
 1.0.0 is kept for the finished game. While it is 0.x, the rules and the save format may still change.
 
+## [0.2.1] — 2026-12-02 · 对峙与手机修正 · The duelling pace, and phone fixes
+
+**中文**
+- **对峙步法**：战斗中走路只有平时的 40%，不能疾行；躲刀要靠招架、格挡和闪避。1.6 秒内第三次闪避要多等一会儿（冷却 0.9 秒）。
+- **怪会追**：蓄力时你退出它的攻击范围，它会跟上来；出手后你再往后退，它会继续往前冲，最多比招式本身多追约一步半；
+  一直被拉开、所有招式都够不着超过两秒，它会冲上来直接出招。它追得远了，招架的判定也跟着放宽。
+- **闪避的声音和镜头反馈**：以前一直没有触发，现在有了。
+- **手机**：页面不再被拖动、回弹或缩放（只有背包、菜单里的列表能滑）；背包和各个菜单按浏览器实际看得到的区域排版，
+  不会被工具栏挡住，也会避开刘海和底部横条；竖着拿、屏幕又矮时，列表更长。
+- **手机更流畅**：不再用 4 倍抗锯齿，环境光遮蔽隔一帧算一次，泛光少两层；自动画质最多可以降到原来的约 40%，实在跟不上时稳定在每秒 30 帧。
+
+**English**
+- **A duelling pace**: in a fight you walk at 40% of your usual speed and cannot run; blows are met with a parry, a block or a quick step. A third quick step within 1.6 s waits longer (0.9 s).
+- **Foes follow**: gathering a blow, a foe keeps you within its reach; striking, it comes after you if you back away (up to about a stride and a half beyond the blow's own lunge);
+  kept out of reach of everything it has for more than two seconds, it rushes in swinging. The parry window reaches as far as it follows.
+- **The quick step's sound and jolt**: they never played before; now they do.
+- **Phones**: the page no longer drags, bounces or zooms (only the lists in the pack and the menus scroll); the pack and the menus fit what the browser actually shows, clear of its toolbars, the notch and the home bar; upright on a short screen the list is longer.
+- **Smoother on phones**: no 4× multisampling, ambient occlusion every other frame, a shorter bloom; 'auto' may go down to about 40% of the pixels and, if even that is too much, holds a steady 30 frames a second.
+
 ## [0.2.0] — 2026-12-02 · 每日挑战、手机版与分享 · Daily challenge, phones and sharing
 
 **中文**

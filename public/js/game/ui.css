@@ -1009,3 +1009,39 @@ html.touch #ui .u-acts { position: sticky; bottom: 0; z-index: 1; margin-top: au
   #ui .u-toasts { top: 146px; } #ui.duel .u-toasts { top: 150px; }
   #ui .u-shield { bottom: calc(198px + env(safe-area-inset-bottom)); }
 }
+
+/* ── a phone or a tablet, as its own browser shows it: the interface keeps out of the notch and the home bar (#ui inset by the
+   safe area), and what is in it is sized by #ui itself, not by the viewport's height — in a phone's browser 100vh is taller than
+   what shows (the toolbars), so the foot of the pack went under them, and the page, taller than the screen, could be dragged.
+   Only what really scrolls takes a drag (pan-y), and its end does not pull the page along (overscroll contain). */
+html.touch #ui { top: env(safe-area-inset-top); right: env(safe-area-inset-right); bottom: env(safe-area-inset-bottom); left: env(safe-area-inset-left); touch-action: none; }
+html.touch #ui .u-list, html.touch #ui .u-detail, html.touch #ui .u-attrs, html.touch #ui .u-road, html.touch #ui .u-me, html.touch #ui .u-sys .rows, html.touch #ui .u-sys .dh,
+html.touch #ui .u-daily .res2, html.touch #ui .u-daily .card, html.touch #ui .u-tally { touch-action: pan-y; overscroll-behavior: contain; }
+html.touch #ui .u-tabs { touch-action: pan-x; overscroll-behavior: contain; }
+html.touch #ui .u-sheet { width: min(1120px, calc(100% - 28px)); height: min(640px, calc(100% - 24px)); }
+html.touch #ui .u-tally { width: min(560px, calc(100% - 28px)); max-height: calc(100% - 16px); }
+html.touch #ui .u-sys .panel { max-height: calc(100% - 20px); }
+html.touch #ui .u-daily .card { max-height: calc(100% - 20px); }
+html.touch #ui .u-daily .res2 { max-height: calc(100% - 16px); }
+@media (max-height: 500px) and (orientation: landscape) {
+  html.touch #ui .u-sheet { width: calc(100% - 16px); height: calc(100% - 10px); }
+  html.touch #ui .u-tally { width: min(860px, calc(100% - 20px)); max-height: calc(100% - 10px); }
+  html.touch #ui .u-sys .panel { max-height: calc(100% - 12px); } html.touch #ui .u-sys .panel.dailyhub { width: calc(100% - 20px); }
+  html.touch #ui .u-daily .res2 { width: calc(100% - 20px); max-height: calc(100% - 10px); }
+}
+@media (max-width: 560px) and (orientation: portrait) {
+  html.touch #ui .u-sheet { width: calc(100% - 14px); height: calc(100% - 12px); }
+  html.touch #ui .u-tally { width: calc(100% - 18px); }
+  html.touch #ui .u-sys .panel, html.touch #ui .u-sys .panel.keys, html.touch #ui .u-sys .panel.dailyhub { width: calc(100% - 16px); max-height: calc(100% - 16px); }
+  html.touch #ui .u-daily .res2 { width: calc(100% - 16px); max-height: calc(100% - 12px); }
+}
+@media (max-width: 560px) and (orientation: portrait) and (max-height: 760px) {      /* upright and short (a phone's browser, toolbars and all): the list gets the room */
+  #ui .u-head { padding-bottom: 6px; gap: 6px 10px; } #ui .u-tabs .tab { padding-bottom: 4px; }
+  #ui .u-body { grid-template-rows: auto minmax(0, 1.2fr) minmax(0, 0.8fr); gap: 6px; padding-top: 6px; }
+  #ui .u-slot { padding: 4px 2px 3px; gap: 3px; } #ui .u-slot svg.g { font-size: 19px; } #ui .u-slot .it { font-size: 9.5px; margin-top: 1px; }
+  #ui .u-cap { padding-bottom: 4px; margin-bottom: 3px; }
+  #ui .u-row { padding: 3px 7px 3px 4px; } #ui .u-ico { width: 30px; height: 30px; } #ui .u-row .xp { margin-top: 3px; }
+  #ui .u-pic { height: 54px; } #ui .u-pic .u-ico svg.g { font-size: 38px; }
+  #ui .u-detail { padding-top: 6px; } #ui .u-detail h3 { font-size: 15.5px; margin-top: 5px; } #ui .u-detail .sub { display: none; } #ui .u-detail .desc { margin-top: 4px; font-size: 11.5px; line-height: 1.55; }
+  #ui .u-rule { margin: 5px 0 4px; }
+}

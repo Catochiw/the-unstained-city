@@ -64,6 +64,7 @@ const LIGHT = TOUCH && settings.get('quality') === 'auto';
 const shadows = new Shadows(renderer, ATMOS.sunDir, settings.get('quality') === 'low' || LIGHT ? { near: 1024, far: 2048 } : {});      // ('low' from the start: a quarter of the shadow maps' memory)
 const materials = new Materials(renderer, shadows.uniforms);
 const post = new Post(renderer, shadows.uniforms);
+post.lite = TOUCH && settings.get('quality') !== 'high';      // (a phone: the lighter chain — post.js)
 Trail.env = materials.global;      // every blade's streak reads the sky from here: under a dark sky it burns lower
 const sky = new Sky(null);
 scene.add(sky.mesh);
@@ -71,7 +72,8 @@ scene.add(sky.mesh);
 // What the picture is built from: a budget of pixels. By default a governor moves it (see frame()); the player may fix it
 // instead (settings: quality), and ?px= fixes it for a measurement.
 const QUALITY = { low: 0.75e6, mid: 1.2e6, high: 2.0e6 };
-let fixed = +Q.get('px') || QUALITY[settings.get('quality')] || 0, PXMAX = fixed || (LIGHT ? 1.0e6 : 1.75e6);
+let fixed = +Q.get('px') || QUALITY[settings.get('quality')] || 0, PXMAX = fixed || (LIGHT ? 0.8e6 : 1.75e6);
+const FLOOR = TOUCH ? 0.3e6 : 0.7e6;      // the fewest pixels 'auto' goes down to (a phone may need far fewer than a computer)
 let budget = PXMAX, govN = 0, govAcc = 0, govMiss = 0, govSlow = 0, govHold = 3, govTry = 0, govTryT = 0, govWait = 15, govNext = 0;
 // The size textures are shown at (where assets/pack has them in two sizes): 'high' as made, 'mid' the 2048 maps at half,
 // 'low' all at half. 'auto' takes 'mid' on a machine that says it has little memory. (?tex=high|mid|low fixes it.)
@@ -82,8 +84,8 @@ materials.texTier = Q.get('tex') || texTierOf(settings.get('quality'));
 // ~15 pixels); 'low' also draws no sun shafts and redraws the sun's near shadow map every other frame. 'auto' takes 'mid',
 // then 'low', only if the frames still come late once its resolution is at its floor. (?lean=0|mid|low fixes it.)
 const LEAN = { mid: { cull: 0.008, shafts: true, shadowEvery: 1 }, low: { cull: 0.02, shafts: false, shadowEvery: 2 } };
-const leanOf = (q) => (Q.has('lean') ? LEAN[Q.get('lean')] || null : LEAN[q] || (q === 'auto' && TOUCH ? LEAN.mid : null));
-let lean = leanOf(settings.get('quality')), autoLean = 0, frameNo = 0;
+const leanOf = (q) => (Q.has('lean') ? LEAN[Q.get('lean')] || null : LEAN[q] || (q === 'auto' && TOUCH ? LEAN.low : null));
+let lean = leanOf(settings.get('quality')), autoLean = LIGHT && !Q.has('lean') ? 2 : 0, frameNo = 0;      // (a phone on 'auto' starts at the leanest)
 function setLean(l) { lean = l; if (!(lean && lean.cull) && state.world) for (const o of state.world.group.children) o.visible = true; }
 const pace = new Pace(Q.has('fps') ? +Q.get('fps') : 60);       // frames come evenly, at about sixty a second, whatever the display's rate
 function resize() {
@@ -261,7 +263,7 @@ addEventListener('keydown', (e) => {
 settings.on((k, v) => {
   if (k === 'volume' || k === 'ambience') ambience.setVolume(settings.get('volume'), settings.get('ambience'));
   else if (k === 'sfx') { if (state.duel) state.duel.sfx.setVolume(v); }
-  else if (k === 'quality') { if (!Q.get('px')) { fixed = QUALITY[v] || 0; PXMAX = fixed || (TOUCH ? 1.0e6 : 1.75e6); budget = PXMAX; govHold = 2; govTry = 0; resize(); } if (!Q.get('tex')) materials.setTexTier(texTierOf(v)); if (!Q.has('lean')) { autoLean = 0; setLean(leanOf(v)); } }
+  else if (k === 'quality') { if (!Q.get('px')) { if (TOUCH) { post.lite = v !== 'high'; post.w = 0; } fixed = QUALITY[v] || 0; PXMAX = fixed || (TOUCH ? 0.8e6 : 1.75e6); budget = PXMAX; govHold = 2; govTry = 0; resize(); } if (!Q.get('tex')) materials.setTexTier(texTierOf(v)); if (!Q.has('lean')) { autoLean = 0; setLean(leanOf(v)); } }
   else if (k === 'sens') { if (state.player) state.player.sens = v; }
   else if (k === 'fov') { camera.fov = v; camera.updateProjectionMatrix(); if (state.duel) { state.duel.setFov(v); state.duel.fovBase = null; } }      // (seen at once behind the menu; the fight eases to its own, a little wider, from there)
   else if (k === 'shake') { if (state.duel) state.duel.shakeK = v; }
@@ -289,9 +291,10 @@ function frame(now) {
       const r = govAcc / govN / T, miss = govMiss, t = state.time, behind = r > 1.26 || miss > 11; govAcc = 0; govN = 0; govMiss = 0; govSlow = behind ? govSlow + 1 : 0;
       if (govTry && (behind || miss > 4)) { budget = govTry; govTry = 0; govWait = Math.min(240, govWait * 2); govNext = t + govWait; govHold = 2.5; govSlow = 0; resize(); }
       else if (govTry && t - govTryT > 10) { govTry = 0; govWait = 15; }
-      else if (govHold <= 0 && govSlow >= 2 && budget > 0.7e6) { budget = Math.max(0.7e6, budget * 0.82); govHold = 2.5; govSlow = 0; resize(); }
+      else if (govHold <= 0 && govSlow >= 2 && budget > FLOOR) { budget = Math.max(FLOOR, budget * 0.82); govHold = 2.5; govSlow = 0; resize(); }
       else if (govHold <= 0 && govSlow >= 3 && autoLean < 2 && !Q.has('lean')) { autoLean++; setLean(LEAN[autoLean === 1 ? 'mid' : 'low']); govHold = 4; govSlow = 0; }      // (at the floor and still behind)
-      else if (govHold <= 0 && !govTry && r < 1.08 && !miss && budget < 1.75e6 && t > govNext && hud.mode === 'explore') { govTry = budget; govTryT = t; budget = Math.min(1.75e6, budget * 1.12); govHold = 6; resize(); }
+      else if (govHold <= 0 && govSlow >= 3 && TOUCH && pace.target === 60 && !Q.has('fps')) { pace.target = 30; pace.goal = 1000 / 30; govHold = 6; govSlow = 0; }      // (a phone, the floor and the leanest world, still behind: an even thirty)
+      else if (govHold <= 0 && !govTry && r < 1.08 && !miss && budget < PXMAX && t > govNext && hud.mode === 'explore') { govTry = budget; govTryT = t; budget = Math.min(PXMAX, budget * 1.12); govHold = 6; resize(); }
     }
   }
   if (!state.started && state.player && !Q.get('cam')) { const sp = state.world.info.spawn; state.player.yaw = (sp[3] || 0) * Math.PI / 180 + Math.sin(state.time * 0.11) * 0.09; state.player.pitch = (sp[4] || 0) * Math.PI / 180 + Math.sin(state.time * 0.07) * 0.02; state.player.sync(); }

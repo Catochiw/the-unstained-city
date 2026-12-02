@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 
 const R = 0.32, EYE = 1.68, WALK = 3.1, RUN = 6.4;
+// In a fight (dashOn) the pilgrim keeps to a duelling pace: a walk at DUEL of its speed and no run — a blow is not outwalked,
+// it is met (a parry, a block) or slipped (the quick step, which tires when it is leaned on: a third within FAG s waits longer).
+const DUEL = 0.4, FAG = 1.6;
 
 export class Player {
   constructor(camera, dom, collideGeometry) {
@@ -38,7 +41,9 @@ export class Player {
     const k = this.keys, sx = way ? way.sx : (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0), back = way ? way.back : k.has('KeyS') ? 1 : 0, fwd = way ? 0 : k.has('KeyW') ? 1 : 0;
     if ((!sx && !back) || fwd || !this.onGround || this.dashCool > 0) return false;
     const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw); let wx = cy * sx + sy * back, wz = -sy * sx + cy * back; const l = Math.hypot(wx, wz); wx /= l; wz /= l;
-    this.dash = { t: 0, dur: 0.24, x: wx, z: wz }; this.dashCool = 0.55; this.evadeT = 0.3 + (this.evadeMore || 0);      // (evadeMore: something worn that makes the quick step safe a little longer) if (this.dashCb) this.dashCb(sx, back); return true;
+    const now = this.clock || 0; this.dashes = (this.dashes || []).filter((t) => now - t < FAG); this.dashes.push(now);
+    this.dash = { t: 0, dur: 0.24, x: wx, z: wz }; this.dashCool = this.dashes.length >= 3 ? 0.9 : 0.55; this.evadeT = 0.3 + (this.evadeMore || 0);      // (evadeMore: something worn that makes the quick step safe a little longer)
+    if (this.dashCb) this.dashCb(sx, back); return true;
   }
   /** True for the first part of a dodge step: a blow passing through the body then does not find it. */
   get evading() { return this.evadeT > 0; }      // the quick step, and a breath after it
@@ -61,6 +66,7 @@ export class Player {
     return this._d;
   }
   update(dt) {
+    this.clock = (this.clock || 0) + dt;
     if (!this.enabled) return;
     const k = this.keys, st = this.stick, f = st ? st.f : (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0), s = st ? st.s : (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
     const run = k.has('ShiftLeft') || k.has('ShiftRight');
@@ -72,7 +78,7 @@ export class Player {
       this.pos.x += (-sy * f * cp + cy * s) * sp * dt; this.pos.z += (-cy * f * cp - sy * s) * sp * dt; this.pos.y += (f * spi + up) * sp * dt;
       this.vel.set(0, 0, 0); this.sync(dt); return;
     }
-    const speed = (run ? RUN : WALK) * this.slow, acc = this.onGround ? 12 : 3;
+    const speed = (run && !this.dashOn ? RUN : WALK) * this.slow * (this.dashOn ? DUEL : 1), acc = this.onGround ? 12 : 3;
     this.dashCool -= dt; this.evadeT = (this.evadeT || 0) - dt;
     if (this.dash) {
       const d = this.dash; d.t += dt; const u = d.t / d.dur, v = 6.4 * (1 - u * u * 0.75);      // a pace to the side, not a leap: the foe stays within reach of the answer

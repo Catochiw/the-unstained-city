@@ -75,6 +75,12 @@ export function initTouch({ state }) {
     const lift = (e) => { if (!b.classList.contains('down')) return; e.preventDefault(); b.classList.remove('down'); press(id, false); };
     b.addEventListener('pointerup', lift); b.addEventListener('pointercancel', lift);
   }
+  // the page never moves under a finger: a drag anywhere but in a list that scrolls is the game's, not the browser's (no sliding,
+  // no bounce, no pull-to-refresh), and two fingers never zoom (iPhones' Safari pinches unless told not to)
+  const SCROLLS = '.u-list, .u-detail, .u-attrs, .u-road, .u-me, .u-sys .rows, .u-sys .dh, .u-daily .res2, .u-daily .card, .u-tally, .u-tabs';
+  document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 || !(e.target && e.target.closest && e.target.closest(SCROLLS))) e.preventDefault(); }, { passive: false });
+  for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+  addEventListener('contextmenu', (e) => { if (!(e.target && e.target.closest && e.target.closest('input'))) e.preventDefault(); });
   // a phone's browser: the whole screen, and held sideways, where the system allows it (Android; an iPhone's Safari does not)
   const full = () => { const d = document.documentElement, f = d.requestFullscreen || d.webkitRequestFullscreen; if (!f || document.fullscreenElement || document.webkitFullscreenElement) return; try { const p = f.call(d, { navigationUI: 'hide' }); if (p && p.then) p.then(() => { try { const o = screen.orientation; if (o && o.lock) o.lock('landscape').catch(() => {}); } catch { /* none */ } }).catch(() => {}); } catch { /* none */ } };
   addEventListener('pointerup', full, { once: true });

@@ -12,7 +12,7 @@ import { hud, bus } from './bus.js';
 import { FOES, RUN, HIDDEN, RULES, SPELLS, ELEMENTS, ITEM, ITEMS } from './data.js';
 import { ActorLib, Actor } from './actor.js';
 import { KEYS as STANCES, toPose, MOVES as WARDEN_MOVES } from './moves.js';
-import { Foe } from './foe.js';
+import { Foe, CHASE } from './foe.js';
 import { Viewmodel, SWING_HIT, WRATH_HIT } from './viewmodel.js';
 import { Sfx } from './sfx.js';
 import { Sparks } from './sparks.js';
@@ -326,7 +326,7 @@ export class Duel {
   /** The blow this swing direction could turn aside, if one is in the air (let go, or about to be) and within reach of the pilgrim; else null. */
   answers(dir) {
     const W = this.warden, th = W.threat; if (!th || !th.parry || !th.keys.includes(dir) || !(th.released || th.eta < th.strike + 0.07)) return null;
-    return this.distTo() < W.blow.reach * (W.S / 1.5) + W.blow.lunge + 0.8 ? th : null;
+    return this.distTo() < W.blow.reach * (W.S / 1.5) + W.blow.lunge + 0.8 + (W.blow.pin ? 0 : CHASE * (W.S / 1.5)) ? th : null;      // (it follows one who backs off: CHASE, foe.js)
   }
   press(dir) {
     const pl = this.pl; if (pl.stun > 0 || pl.wrathing) return;

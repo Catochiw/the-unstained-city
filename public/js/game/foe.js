@@ -17,6 +17,11 @@ class Jolt {
   kick(i, a) { this.v[i] += a; }
   step(dt, k = 170, c = 11) { const h = Math.min(dt, 0.033); for (let i = 0; i < this.x.length; i++) { this.v[i] += (-k * this.x[i] - c * this.v[i]) * h; this.x[i] += this.v[i] * h; } }
 }
+// A blow is not outwalked. Gathering it, a foe keeps the pilgrim within its reach (one who backs off is followed); striking,
+// it follows them up to CHASE metres (at its own size) beyond the blow's own lunge; and kept out of reach of every pattern it
+// has for CHARGE_AFTER seconds, it stops waiting and comes in at a rush, swinging. (The duel's parry window knows CHASE too.)
+export const CHASE = 1.4;
+const CHARGE_AFTER = 2.2;
 const J_YAW = 0, J_PITCH = 1, J_ROLL = 2, J_HX = 3, J_HY = 4, J_HZ = 5, J_HEADP = 6, J_HEADY = 7, J_GX = 8, J_GY = 9;
 
 export class Foe {
@@ -66,8 +71,8 @@ export class Foe {
     for (const c of this.cloths) c.sim.update(dt, c.anchors.map((q) => A.point(c.part, q)), c.back ? [-f[0], 0, -f[2]] : f, bodies, gy, wind);
     for (const g of this.dangles) { const m = g.sim.update(dt, A.point(g.part, g.pivot), f, A.rig.K); g.mesh.matrix.copy(m); g.mesh.matrixWorld.copy(m); g.mesh.matrixWorldNeedsUpdate = true; for (const ch of g.mesh.children) ch.matrixWorld.copy(m); for (const ch of g.mesh.userData.casters) ch.matrixWorld.copy(m); }
   }
-  setRank(rank, data) { this.rank = rank; this.wits = this._wits(); this.tally = { held: 0, rush: 0, chain: 0 };      // (tally: what its rank made it do — for tools)
-    this.phase = 1; this.poise = 0; if (data) this.data = data; if (this.data) { this.hpMax = this.data.hp(rank); this.damage = this.data.damage(rank); } else { this.hpMax = 180; this.damage = 40; } this.hp = this.hpMax; }
+  setRank(rank, data) { this.rank = rank; this.wits = this._wits(); this.tally = { held: 0, rush: 0, chain: 0, charge: 0 };      // (tally: what its rank made it do — for tools)
+    this.phase = 1; this.poise = 0; this.farT = 0; if (data) this.data = data; if (this.data) { this.hpMax = this.data.hp(rank); this.damage = this.data.damage(rank); } else { this.hpMax = 180; this.damage = 40; } this.hp = this.hpMax; }
   /**
    * What its rank makes of the way it fights, beyond its life and the weight of its blows. Rank 1 is the foe as first met.
    * With each rank it waits less between patterns, comes on and turns faster, lets a blow go sooner and gathers the next
@@ -185,7 +190,7 @@ export class Foe {
   _shove(along, side = 0) { const f = this.facing; this.vel[0] += f[0] * along + f[2] * side; this.vel[2] += f[2] * along - f[0] * side; }
   _advance(d) { const f = this.facing; this.root.pos[0] += f[0] * d; this.root.pos[2] += f[2] * d; this.root.pos[1] = this.ground(this.root.pos[0], this.root.pos[2], this.root.pos[1]); }
   _go(state) { this.state = state; this.t = 0; }
-  _guard(wait, hl = 0.25) { this._go('guard'); this._play(this.M.CLIPS.guard, hl); this.wait = wait + (this.extraWait || 0); this.extraWait = 0; this.chainN = 0;      // (extraWait: something the pilgrim did has put its next pattern off)
+  _guard(wait, hl = 0.25) { this._go('guard'); this.rushing = false; this.farT = 0; this._play(this.M.CLIPS.guard, hl); this.wait = wait + (this.extraWait || 0); this.extraWait = 0; this.chainN = 0;      // (extraWait: something the pilgrim did has put its next pattern off)
     this.def = null; this.string = null; this.blow = null; this.trailOn = false; this.tense = 0; }
   /** The body takes a knock from a swing travelling toward `dir` on the pilgrim's screen (J left, L right, I up, K down). */
   knock(dir, p = 1) {
@@ -299,6 +304,11 @@ export class Foe {
   // ── mind
   /** How far a blow reaches once the body has been carried forward with it. */
   _reach(name) { const b = this.M.BLOWS[name]; return b.reach * (this.S / 1.5) + b.lunge - 0.45; }
+  /** The farthest the first blow of any pattern it may begin now (this stage, this rank) reaches. */
+  _farReach() {
+    const k = this.phase * 1000 + this.rank; if (this._frK === k) return this._fr; this._frK = k;
+    return (this._fr = Math.max(0, ...this.M.STRINGS.filter((s) => s.stage <= this.phase && (s.rank || 1) <= this.rank).map((s) => this._reach(s.blows[0]))));
+  }
   /** A pattern whose first blow can find the pilgrim at this distance (null: too far for anything — close in first). */
   _pick(dist) {
     const pool = this.M.STRINGS.filter((s) => s.stage <= this.phase && (s.rank || 1) <= this.rank && this._reach(s.blows[0]) >= dist && s !== this.lastDef); if (!pool.length) return null;
@@ -361,10 +371,13 @@ export class Foe {
       case 'rising': this._still(dt); this._turn(dt, P, 1.2); if (this.tune.ring && !this._rung && this.t >= this.tune.ring) { this._rung = true; const w = this.actor.rig.w; this.emit('ring', { pos: (w.offBlade || w.weapon).tip }); } wantGlow = 0.2 + 0.5 * Math.min(1, this.t / 2); if (this.m.done) this._guard(0.7); break;
       case 'guard': {
         this._turn(dt, P, this.tune.turn * this.wits.turn);
+        // kept out of reach of everything it has for a while, it rushes in (a fight is not waited out at a distance)
+        this.farT = dist > this._farReach() + 0.5 ? (this.farT || 0) + dt : this.rushing ? this.farT : 0; if (this.farT > CHARGE_AFTER) this.rushing = true; const rush = !!this.rushing;      // (once it rushes, it rushes until it strikes)
         // close to striking distance, give ground a little if crowded
-        if (dist > pref + 0.25) this._move(dt, P, (dist > pref + 3 ? this.tune.walk[1] : this.tune.walk[0]) * this.wits.walk, pref); else if (dist < pref - 1.0) this._move(dt, [this.root.pos[0] - dx, 0, this.root.pos[2] - dz], 1.1, 0); else this._still(dt);
+        if (dist > pref + 0.25) this._move(dt, P, (rush ? Math.max(this.tune.walk[1] * 2.2, 5.2 * (this.S / 1.5)) : (dist > pref + 3 ? this.tune.walk[1] : this.tune.walk[0]) * this.wits.walk), pref); else if (dist < pref - 1.0) this._move(dt, [this.root.pos[0] - dx, 0, this.root.pos[2] - dz], 1.1, 0); else this._still(dt);
         this.wait -= dt * (this.slowT > 0 ? 0.6 : 1);
         if (this.lifeStage > this.phase) { this._surge(); break; }
+        if (rush && Math.abs(rel) < 0.9) { const def = this._pick(dist); if (def) { this.farT = 0; this.rushing = false; this.tally.charge++; this._string(def, 0, null, true); break; } }      // (it comes in swinging: the first blow gathered as a chained one is, no ground given)
         if (this.wait <= 0 && Math.abs(rel) < 0.5) { const def = this._pick(dist); if (def) this._string(def); }
         else if (this.clangs >= 2 && this.wait > 0.2) this.wait = 0.2;                                         // hammering on its guard only hurries the answer
         break;
@@ -390,11 +403,16 @@ export class Foe {
         if (opening) { const u = (x) => smooth((x - 0.04) / 0.5); this._advance(-(u(t) - u(tp)) * this.backGoal); if (!mk.back && t > 0.05) { mk.back = true; this.feet.R.force = 1; } }
         if (!mk.told && t >= mk.tWind) { mk.told = true; this.emit('tell', { blow: b, name: mk.name, from: b.from, red: !b.parry, heavy: !!b.heavy, pos: this.bladePoint(b.from === 'body' ? 0.05 : 0.62) }); }
         if (!mk.stepped && b.step && t >= mk.tRelease - 0.05) { mk.stepped = true; this.feet[b.step].force = 1; }
-        // …and the body is carried forward through each strike, as far as it takes to reach where the pilgrim stood when it let go — but never into them
-        const l0 = mk.tRelease - 0.02, l1 = mk.tHit + 0.05;
+        // …and the body is carried forward through each strike as far as it takes to reach the pilgrim — after them, if they draw
+        // back while it strikes, up to CHASE beyond the blow's own lunge — but never into them. Gathering, it keeps them in reach.
+        const l0 = mk.tRelease - 0.02, l1 = mk.tHit + 0.05, rch = b.reach * (this.S / 1.5), keep = rch + b.lunge + 0.6;
+        if (!b.pin && t < l0 && dist > keep) this._advance(Math.min(dist - keep, this.tune.walk[1] * this.wits.walk * 1.15 * dt));
         if (t > l0 && mk.lunged < 1) {
-          if (mk.lunged === 0) mk.goal = b.pin ? 0 : Math.max(b.lunge * 0.4, Math.min(b.lunge + 1.0, dist - (b.reach * (this.S / 1.5) - 0.4)));      // (pin: struck where it is — on its knees, say — and never carried after the pilgrim)
-          const u = smooth((t - l0) / (l1 - l0)), du = u - mk.lunged; mk.lunged = u; this._advance(Math.min(mk.goal * du, Math.max(0, dist - (b.gap ?? this.tune.gap) * (this.S / 1.5) - 0.3)));
+          if (mk.lunged === 0) { mk.goal = b.pin ? 0 : Math.max(b.lunge * 0.4, Math.min(b.lunge + 1.0, dist - (rch - 0.4))); mk.moved = 0; }      // (pin: struck where it is — on its knees, say — and never carried after the pilgrim)
+          else if (!b.pin) mk.goal = Math.max(mk.goal, Math.min(b.lunge + 1.0 + CHASE * (this.S / 1.5), mk.moved + dist - (rch - 0.4)));
+          const u = smooth((t - l0) / (l1 - l0)); mk.lunged = u;
+          const step = Math.min(mk.goal * u - mk.moved, 11 * dt, Math.max(0, dist - (b.gap ?? this.tune.gap) * (this.S / 1.5) - 0.3));
+          if (step > 0) { this._advance(step); mk.moved += step; }
         }
         this.trailOn = t > mk.tRelease && t < mk.tHit + 0.14 && b.from !== 'body';
         if (!mk.whooshed && t > mk.tRelease) { mk.whooshed = true; this.emit('whoosh', { blow: mk.name, heavy: !!b.heavy }); }

@@ -226,6 +226,8 @@ export class Post {
     this.rtLum = new THREE.WebGLRenderTarget(64, 64, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, format: THREE.RGBAFormat });
     this.rtExp = [new THREE.WebGLRenderTarget(1, 1, hf), new THREE.WebGLRenderTarget(1, 1, hf)];
     this.frame = 0; this.hf = hf;
+    this.lite = false;    // a phone or a tablet (main.js): no multisampling, ambient occlusion every other frame, a shorter bloom — set before the first setSize
+    this.aoN = 0;
     this.shafts = true;   // the sun-shaft pass: off until the shadow maps have been drawn once (main.js), since sampling them before that is an error to the driver
     this.punch = 0;       // 0…1: set it on a heavy moment (a great parry, a guard broken, the strike of wrath); it dies away by itself in about a fifth of a second
   }
@@ -234,13 +236,13 @@ export class Post {
     const d = (t) => t && t.dispose();
     d(this.rtScene); d(this.rtComp); d(this.rtAO); d(this.rtAO2); d(this.rtVol); d(this.rtVol2); (this.bloom || []).forEach(d); (this.bloomUp || []).forEach(d);
     const depth = new THREE.DepthTexture(w, h); depth.type = THREE.UnsignedIntType; depth.minFilter = depth.magFilter = THREE.NearestFilter;
-    this.rtScene = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4, depthTexture: depth, generateMipmaps: false });
+    this.rtScene = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: this.lite ? 0 : 4, depthTexture: depth, generateMipmaps: false });
     this.rtComp = new THREE.WebGLRenderTarget(w, h, this.hf);
     const hw = Math.ceil(w / 2), hh = Math.ceil(h / 2);
     this.rtAO = new THREE.WebGLRenderTarget(hw, hh, this.hf); this.rtAO2 = new THREE.WebGLRenderTarget(hw, hh, this.hf); this.rtVol = new THREE.WebGLRenderTarget(hw, hh, this.hf); this.rtVol2 = new THREE.WebGLRenderTarget(hw, hh, this.hf);
     this.bloom = []; this.bloomUp = [];
     let bw = hw, bh = hh;
-    for (let i = 0; i < 6; i++) { this.bloom.push(new THREE.WebGLRenderTarget(bw, bh, this.hf)); this.bloomUp.push(new THREE.WebGLRenderTarget(bw, bh, this.hf)); bw = Math.max(2, bw >> 1); bh = Math.max(2, bh >> 1); }
+    for (let i = 0; i < (this.lite ? 4 : 6); i++) { this.bloom.push(new THREE.WebGLRenderTarget(bw, bh, this.hf)); this.bloomUp.push(new THREE.WebGLRenderTarget(bw, bh, this.hf)); bw = Math.max(2, bw >> 1); bh = Math.max(2, bh >> 1); }
     this.depthU.tDepth.value = depth;
   }
   pass(mat, target) { this.quad.material = mat; this.r.setRenderTarget(target); this.r.render(this.quad, this.cam); }
@@ -250,9 +252,11 @@ export class Post {
     const th = Math.tan(camera.fov * Math.PI / 360); U.uTan.value.set(th * camera.aspect, th); U.uCamWorld.value.copy(camera.matrixWorld);
     const hw = this.rtAO.width, hh = this.rtAO.height;
     // AO
-    this.mAO.uniforms.uPx.value.set(1 / this.w, 1 / this.h); this.pass(this.mAO, this.rtAO);
-    this.mBlur.uniforms.tIn.value = this.rtAO.texture; this.mBlur.uniforms.uDir.value.set(1 / hw, 0); this.pass(this.mBlur, this.rtAO2);
-    this.mBlur.uniforms.tIn.value = this.rtAO2.texture; this.mBlur.uniforms.uDir.value.set(0, 1 / hh); this.pass(this.mBlur, this.rtAO);
+    if (!this.lite || (this.aoN++ & 1) === 0) {      // (lite: every other frame, the last one's kept between)
+      this.mAO.uniforms.uPx.value.set(1 / this.w, 1 / this.h); this.pass(this.mAO, this.rtAO);
+      this.mBlur.uniforms.tIn.value = this.rtAO.texture; this.mBlur.uniforms.uDir.value.set(1 / hw, 0); this.pass(this.mBlur, this.rtAO2);
+      this.mBlur.uniforms.tIn.value = this.rtAO2.texture; this.mBlur.uniforms.uDir.value.set(0, 1 / hh); this.pass(this.mBlur, this.rtAO);
+    }
     // volumetric sun scattering
     if (this.shafts) {
       this.mVol.uniforms.uCam.value.copy(camera.position); this.mVol.uniforms.uFrame.value = this.frame++ % 64; this.pass(this.mVol, this.rtVol);
