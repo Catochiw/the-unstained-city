@@ -6,6 +6,21 @@
 Versions read MAJOR.MINOR.PATCH ([Semantic Versioning](https://semver.org/)): a fix bumps the patch, new content the minor;
 1.0.0 is kept for the finished game. While it is 0.x, the rules and the save format may still change.
 
+## [0.2.2] — 2026-12-03 · 存档跟着搬家 · Your save comes along
+
+**中文**
+- **旧地址的存档自动搬到 unstained.io**：存档是跟着网址和浏览器存的。以前打开 www.unstained.io 会直接跳到 unstained.io，存档却留在原地，
+  所以在 www 或 the-unstained-city.pages.dev 上玩过的人，到了新地址又从第一级打起。现在从这两个旧地址打开，存档随跳转一起带过去；
+  两边都有存档时保留进度更高的那份（先比等级，再比轮回、胜场、经验），每日挑战的记录和兑换过的口令两边合并。
+  只接受从这两个地址带来的存档，别处的链接塞不进来。pages.dev 上没有存档的话，照常在原地玩。
+- 存档在别的设备上，或者想换一台机器接着玩：Esc →「旅程与存档」→「导出存档」，到另一边选「导入存档」。
+
+**English**
+- **A save on an old address now comes along to unstained.io**: a save lives with its address and its browser, so opening www.unstained.io sent you on to unstained.io but left the save behind — anyone who had played on www or on the-unstained-city.pages.dev started over at level one.
+  Now opening either old address carries the save with you; when both places have one, the further is kept (level, then run, then victories, then experience) and the daily records and redeemed words of both are merged.
+  Only a save carried from those two addresses is taken: a link from anywhere else cannot slip one in. With no save on the Pages address, it plays on there as before.
+- For another device or another machine: Esc → The Road and the Save → Export the save, then Import a save on the other side.
+
 ## [0.2.1] — 2026-12-02 · 对峙与手机修正 · The duelling pace, and phone fixes
 
 **中文**

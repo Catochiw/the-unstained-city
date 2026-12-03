@@ -2,8 +2,33 @@
 <html lang="zh-Hans">
 <head>
 <meta charset="utf-8">
-<script>/* one home: whoever opens www.unstained.io is sent on to unstained.io at once — a save lives with its address, so the
-   game keeps one */ if (location.hostname === 'www.unstained.io') location.replace('https://unstained.io' + location.pathname + location.search + location.hash);</script>
+<script>
+  /* One home, unstained.io. A save lives with its address, so whoever opens www.unstained.io — or the old Pages address with a
+     save there — is sent on to unstained.io at once with that save carried in the address; unstained.io keeps whichever of the two
+     has come further (level, then run, then victories, then experience), and the daily records and redeemed words of both. Only a
+     save carried from those two addresses is taken (a link from anywhere else cannot slip one in). */
+  (function () {
+    var K = 'unstained-city.citadel.save.v1', SK = 'unstained-city.citadel.settings.v1', h = location.hostname, carry = '';
+    if (h === 'www.unstained.io' || h === 'the-unstained-city.pages.dev') {
+      try { var s = localStorage.getItem(K); if (s) carry = '#carry=' + encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify({ save: s, settings: localStorage.getItem(SK) }))))); } catch (e) { /* no storage here */ }
+      if (h === 'www.unstained.io' || carry) { location.replace('https://unstained.io' + location.pathname + location.search + (carry || location.hash)); return; }
+    }
+    if (location.hash.indexOf('#carry=') !== 0) return;
+    try {
+      if (/^https:\/\/(www\.unstained\.io|the-unstained-city\.pages\.dev)\//.test(document.referrer || '')) {
+        var c = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(location.hash.slice(7)))))), a = c.save && JSON.parse(c.save), mine = localStorage.getItem(K), b = mine && JSON.parse(mine);
+        var far = function (p) { var w = 0, k; for (k in (p && p.wins) || {}) w += +p.wins[k] || 0; return [p.level || 1, p.blood || 1, w, p.xp || 0]; };
+        var further = function (x, y) { for (var i = 0; i < 4; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+        if (a && a.v === 1 && (!b || further(far(a), far(b)))) {
+          if (b) { var m = function (x, y) { var o = {}, k; for (k in x || {}) o[k] = x[k]; for (k in y || {}) o[k] = y[k]; return o; }; a.daily = m(b.daily, a.daily); a.codes = m(b.codes, a.codes); }
+          localStorage.setItem(K, JSON.stringify(a));
+        }
+        if (c.settings && !localStorage.getItem(SK)) localStorage.setItem(SK, c.settings);
+      }
+    } catch (e) { /* a carried save that cannot be read is left where it came from */ }
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* as it is */ }
+  })();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
